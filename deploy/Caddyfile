@@ -1,0 +1,14 @@
+# HTTPS in front of the app (used by docker-compose.https.yml).
+# Caddy gets and renews a Let's Encrypt certificate for $DOMAIN by itself, redirects http -> https,
+# and passes everything to the Nginx container (web), which serves the SPA and proxies /api.
+{$DOMAIN} {
+	encode gzip
+
+	header {
+		# Browsers only use https for this site from now on (1 year)
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	reverse_proxy web:80
+}

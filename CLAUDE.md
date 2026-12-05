@@ -97,8 +97,12 @@ Cấu hình DB và JWT secret lấy từ biến môi trường: `DB_URL`, `DB_US
 # Môi trường thật (Docker Compose, xem deploy/DEPLOY.md)
 cp deploy/env.example .env               # điền PUBLIC_URL, mật khẩu, JWT_SECRET
 docker compose up -d --build             # Nginx mở cổng 80; db và backend không mở cổng ra ngoài
-bash deploy/backup.sh                    # sao lưu schema bằng expdp vào deploy/backups/
+bash deploy/backup.sh                    # sao lưu schema bằng expdp vào deploy/backups/ (tùy chọn mã hóa + chép ra ngoài)
+docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build   # có tên miền: Caddy + HTTPS
 ```
+- HTTPS: `docker-compose.https.yml` thêm Caddy (`deploy/Caddyfile`, cần `DOMAIN` trong `.env`) giữ cổng 80/443, tự cấp chứng chỉ Let's Encrypt, HSTS; Nginx không mở cổng nữa và lấy IP thật từ `X-Forwarded-For` (chỉ tin mạng nội bộ) để giới hạn đăng nhập vẫn theo từng IP.
+- Mọi container xoay vòng log (`x-logging`: 3 × 10 MB); backend có healthcheck gọi `/api/health` (bash `/dev/tcp`, image JRE không có curl), `web` chờ backend healthy.
+- `backup.sh` không đưa mật khẩu lên dòng lệnh (sqlplus `/nolog` + CONNECT qua stdin, expdp dùng parfile); `BACKUP_PASSPHRASE` mã hóa AES-256 (`.dmp.enc`), `BACKUP_REMOTE` chép ra ngoài bằng rclone.
 - Nginx (`frontend/nginx.conf`) phục vụ SPA (`try_files ... /index.html`), chuyển `/api` sang `backend:8080`, giới hạn `/api/auth/` 10 lần/phút/IP (429), thêm header bảo mật. Backend chạy profile `prod` (`application-prod.yml`): Swagger tắt, `forward-headers-strategy: framework`, CORS lấy từ `APP_CORS_ALLOWED_ORIGINS` (= `PUBLIC_URL`).
 - File `.sh`, Dockerfile, cấu hình Nginx giữ xuống dòng LF (`.gitattributes`).
 

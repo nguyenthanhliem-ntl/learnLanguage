@@ -7,6 +7,7 @@ Trình duyệt ──HTTP :80──▶ web (Nginx: frontend + chuyển /api)  �
 ```
 
 Chỉ cổng 80 mở ra Internet. Backend và database chỉ nói chuyện với nhau trong mạng Docker.
+Khi có tên miền, thêm container **Caddy** phía trước để có HTTPS (cổng 80 + 443, xem mục 10).
 
 ---
 
@@ -88,7 +89,7 @@ chmod 600 .env
 
 ```bash
 docker compose up -d --build
-docker compose ps                 # db phải "healthy", backend và web "running"
+docker compose ps                 # db và backend phải "healthy" (backend tự kiểm tra /api/health), web "running"
 docker compose logs -f backend    # chờ dòng "Started VocabApplication"
 ```
 
@@ -107,7 +108,7 @@ docker compose up -d --build
 docker compose logs -f backend
 ```
 
-Flyway tự chạy migration mới khi backend khởi động. **Không sửa** các file migration đã chạy (`V1`…`V4`), thay đổi schema luôn thêm file mới.
+Flyway tự chạy migration mới khi backend khởi động. **Không sửa** các file migration đã chạy (`V1`…`V11`), thay đổi schema luôn thêm file mới.
 
 ## 8. Sao lưu và khôi phục
 
@@ -123,11 +124,23 @@ bash deploy/backup.sh
 0 2 * * * cd /home/ubuntu/vocab && bash deploy/backup.sh >> deploy/backups/backup.log 2>&1
 ```
 
-Nên định kỳ tải bản sao lưu về máy khác: `scp -i vocab.key ubuntu@<IP>:~/vocab/deploy/backups/vocab_*.dmp .`
+Mật khẩu không xuất hiện trên dòng lệnh (gửi qua stdin / file tham số chỉ chủ sở hữu đọc được).
+
+**Nên bật thêm** trong `.env` (xem `deploy/env.example`):
+
+- `BACKUP_PASSPHRASE`: mã hóa bản sao lưu (AES-256) thành `vocab_*.dmp.enc`. Cất passphrase ở nơi khác — mất nó là không khôi phục được.
+- `BACKUP_REMOTE`: chép mỗi bản sao lưu ra **ngoài máy chủ** bằng [rclone](https://rclone.org), ví dụ bucket Object Storage của Oracle Cloud (Free Tier có 20 GB). Cài: `sudo apt install rclone`, cấu hình remote bằng `rclone config` (loại *Oracle Object Storage* hoặc *S3 compatible*), rồi đặt `BACKUP_REMOTE=oci:vocab-backups`.
+
+Không có `BACKUP_REMOTE` thì ít nhất định kỳ tải bản sao lưu về máy khác: `scp -i vocab.key ubuntu@<IP>:~/vocab/deploy/backups/vocab_* .`
 
 **Khôi phục** (ghi đè dữ liệu hiện tại — dừng backend trước):
 
 ```bash
+# Bản mã hóa (.dmp.enc): giải mã trước
+set -a; source .env; set +a
+openssl enc -d -aes-256-cbc -pbkdf2 -in deploy/backups/vocab_YYYYMMDD_HHMMSS.dmp.enc \
+  -out deploy/backups/vocab_YYYYMMDD_HHMMSS.dmp -pass env:BACKUP_PASSPHRASE
+
 docker compose stop backend
 docker compose cp deploy/backups/vocab_YYYYMMDD_HHMMSS.dmp db:/opt/oracle/oradata/backup/
 source .env
@@ -148,13 +161,30 @@ docker compose start backend
 
 Các container có `restart: unless-stopped` nên tự chạy lại khi máy chủ khởi động lại.
 
-## 10. Khi có tên miền (làm sau)
+## 10. Bật HTTPS khi có tên miền
 
-1. Trỏ bản ghi **A** của tên miền về Public IP.
-2. Mở thêm cổng **443** (Security List + iptables như bước 2).
-3. Cấp chứng chỉ HTTPS miễn phí (Let's Encrypt) và đổi `PUBLIC_URL=https://ten-mien-cua-ban`.
+Cần HTTPS để mật khẩu / JWT không đi qua mạng dạng chữ thường, và để trang **Nói** dùng được micro (trình duyệt chỉ cho micro trên https hoặc localhost). Dự án có sẵn **Caddy** (`docker-compose.https.yml` + `deploy/Caddyfile`): tự xin và gia hạn chứng chỉ Let's Encrypt, tự chuyển http → https, thêm header HSTS.
 
-Bước 3 cần sửa cấu hình Nginx; khi có tên miền, nhờ Claude làm tiếp phần này.
+1. Có tên miền (mua, hoặc tên miền miễn phí như DuckDNS) và trỏ bản ghi **A** về Public IP. Kiểm tra: `ping ten-mien-cua-ban` ra đúng IP.
+2. Mở thêm cổng **443** (TCP, và UDP cho HTTP/3) giống bước 2: thêm rule 443 trong Security List của Oracle Cloud, rồi trên máy ảo:
+
+   ```bash
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+   sudo iptables -I INPUT 6 -m state --state NEW -p udp --dport 443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+
+3. Trong `.env`: thêm `DOMAIN=ten-mien-cua-ban` và đổi `PUBLIC_URL=https://ten-mien-cua-ban` (để CORS khớp).
+4. Chạy lại với file HTTPS (từ giờ mọi lệnh `docker compose` đều thêm cả hai `-f`):
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+   docker compose -f docker-compose.yml -f docker-compose.https.yml logs -f caddy   # chờ "certificate obtained successfully"
+   ```
+
+5. Mở `https://ten-mien-cua-ban`. Truy cập `http://` sẽ tự chuyển sang https.
+
+Caddy giữ cổng 80/443; Nginx (`web`) không còn mở cổng ra ngoài. Nginx lấy IP thật của người dùng từ `X-Forwarded-For` (chỉ tin khi request đến từ mạng nội bộ Docker), nên giới hạn 10 lần đăng nhập/phút vẫn tính theo từng người.
 
 ## Bảo mật đã có sẵn
 
@@ -162,4 +192,6 @@ Bước 3 cần sửa cấu hình Nginx; khi có tên miền, nhờ Claude làm 
 - Swagger UI tắt trên môi trường thật (`application-prod.yml`).
 - Đăng nhập / đăng ký giới hạn 10 lần mỗi phút cho mỗi IP (Nginx trả 429 nếu vượt).
 - Header bảo mật cơ bản: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`.
-- Chưa có HTTPS: mật khẩu đi qua mạng dạng không mã hóa cho tới khi có tên miền + chứng chỉ.
+- HTTPS bằng Caddy khi có tên miền (mục 10). Chưa bật thì mật khẩu đi qua mạng dạng không mã hóa.
+- Đổi mật khẩu thì mọi phiên đăng nhập cũ (thiết bị khác) bị đăng xuất.
+- Log container xoay vòng (3 file × 10 MB mỗi dịch vụ), backend có healthcheck.

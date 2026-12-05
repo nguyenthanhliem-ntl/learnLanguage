@@ -1,0 +1,34 @@
+# HTTPS overlay: Caddy takes ports 80/443 and gets a Let's Encrypt certificate for DOMAIN; Nginx (web) is only
+# reachable inside the Docker network. Needs DOMAIN in .env (its A record must point to this server) and port 443 open.
+# Run: docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+# Also set PUBLIC_URL=https://<DOMAIN> in .env so CORS matches.
+
+services:
+  caddy:
+    image: caddy:2.8.4
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Thiếu DOMAIN trong .env (tên miền trỏ về máy chủ)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    # Caddy is the public entry point now
+    ports: !reset []
+
+volumes:
+  caddy-data:
+  caddy-config:
