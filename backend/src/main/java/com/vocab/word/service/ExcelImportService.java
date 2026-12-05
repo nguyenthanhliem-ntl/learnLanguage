@@ -16,7 +16,6 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.vocab.common.ApiException;
@@ -26,8 +25,9 @@ import com.vocab.word.dto.NewWord;
 
 /**
  * Imports vocabulary from an Excel file: A = Word, B = Part of speech, C = Phonetic, D = Meaning (all 4 required),
- * row 1 is the header. Runs in one transaction; duplicates (identical in all 4 columns) are checked via {@link WordService},
- * insert theo batch.
+ * row 1 is the header. Duplicates (identical in all 4 columns) are checked via {@link WordService}.
+ * The file is parsed without holding a database connection; only the final batch insert runs in a transaction
+ * ({@link WordService#insertBatch}). A word added by hand meanwhile makes the insert fail with 409 (unique index).
  */
 @Service
 public class ExcelImportService {
@@ -48,7 +48,6 @@ public class ExcelImportService {
         this.wordService = wordService;
     }
 
-    @Transactional
     public ImportResult importFile(Long userId, MultipartFile file) {
         validateFile(file);
         try (Workbook workbook = open(file)) {
@@ -69,7 +68,6 @@ public class ExcelImportService {
     }
 
     /** Processes an already opened workbook. Kept separate so tests do not need a MultipartFile. */
-    @Transactional
     public ImportResult importWorkbook(Long userId, Workbook workbook) {
         if (workbook.getNumberOfSheets() == 0) {
             throw ApiException.badRequest("EMPTY_FILE", "File không có dữ liệu");

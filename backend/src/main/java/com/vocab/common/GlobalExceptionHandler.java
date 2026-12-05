@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -79,6 +80,17 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> handleMethod(HttpRequestMethodNotSupportedException ex) {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .body(ApiError.of("METHOD_NOT_ALLOWED", "Phương thức không được hỗ trợ"));
+    }
+
+    /**
+     * A unique / foreign key constraint stopped a write, usually two requests racing (e.g. adding the same word by hand
+     * while an Excel import runs). The data changed under the user: 409 instead of a 500.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> handleIntegrity(DataIntegrityViolationException ex) {
+        log.warn("Vi phạm ràng buộc dữ liệu: {}", ex.getMostSpecificCause().getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of("CONFLICT", "Dữ liệu vừa được thay đổi, vui lòng tải lại trang"));
     }
 
     @ExceptionHandler(Exception.class)

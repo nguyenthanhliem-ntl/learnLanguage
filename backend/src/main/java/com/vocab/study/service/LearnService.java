@@ -3,8 +3,11 @@ package com.vocab.study.service;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.vocab.common.ApiException;
 import com.vocab.common.AppClock;
@@ -43,11 +46,14 @@ public class LearnService {
     private final UserService userService;
     private final Sm2Calculator sm2;
     private final AppClock clock;
+    private final TransactionTemplate transaction;
 
     public LearnService(NewWordQueryRepository newWordQuery, WordRepository wordRepository,
                         UserWordProgressRepository progressRepository, StudyLogRepository studyLogRepository,
                         LibraryRepository libraryRepository, StudyLevelRepository studyLevelRepository,
-                        UserService userService, Sm2Calculator sm2, AppClock clock) {
+                        UserService userService, Sm2Calculator sm2, AppClock clock,
+                        PlatformTransactionManager transactionManager) {
+        this.transaction = new TransactionTemplate(transactionManager);
         this.newWordQuery = newWordQuery;
         this.wordRepository = wordRepository;
         this.progressRepository = progressRepository;
@@ -101,8 +107,17 @@ public class LearnService {
     }
 
     /** "Remembered": schedules the word for review (first correct SM-2 step) and logs LEARN. Pressing again does not count twice. */
-    @Transactional
     public RememberResponse remember(Long userId, Long wordId) {
+        try {
+            return transaction.execute(status -> rememberOnce(userId, wordId));
+        } catch (DataIntegrityViolationException e) {
+            // Pressed twice at the same time: the other request created the progress first (UK_UWP_USER_WORD).
+            // Not an error: run again in a new transaction, it now finds the progress and changes nothing.
+            return transaction.execute(status -> rememberOnce(userId, wordId));
+        }
+    }
+
+    private RememberResponse rememberOnce(Long userId, Long wordId) {
         Word word = wordRepository.findByIdAndUserId(wordId, userId)
                 .orElseThrow(() -> ApiException.notFound("Không tìm thấy từ này trong kho"));
 
@@ -112,7 +127,7 @@ public class LearnService {
         if (progress.getStatus() == ProgressStatus.NEW) {
             LocalDate today = clock.today();
             progress.apply(sm2.next(progress.sm2State(), true), true, today, clock.now());
-            progressRepository.save(progress);
+            progressRepository.saveAndFlush(progress); // flush here so a duplicate insert fails inside the transaction
             studyLogRepository.save(new StudyLog(userId, wordId, ActivityType.LEARN, null, clock.now()));
         }
 
