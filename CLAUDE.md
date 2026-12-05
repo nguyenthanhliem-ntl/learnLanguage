@@ -65,11 +65,13 @@ Website học từ vựng tiếng Anh bằng flashcard cho người Việt mới
         │   ├── landing/        # các section của landing page
         │   ├── grammar/        # ExampleSentence, GrammarExercises
         │   ├── library/        # LevelLibrary (kho A1–C2 trên Tổng quan)
+        │   ├── skills/         # SkillHeader, LevelTabs, WordCheck, ChoiceQuiz (Nghe/Nói/Đọc/Viết)
         │   └── study/          # Flashcard, QuestionPrompt, ChoiceQuestion, TypeQuestion, NextButton, AnswerFeedback
         ├── data/grammar/       # tenses.js (12 thì + cặp thì dễ nhầm), irregularVerbs.js (bảng động từ bất quy tắc) — file tĩnh
         ├── views/              # … grammar/GrammarView, GrammarTenseView, IrregularVerbsView
-        ├── utils/              # spacing.js, answer.js (chuẩn hóa câu trả lời gõ tay)
-        ├── composables/        # useSpeech, useKeyboardShortcuts...
+        ├── data/english/skills/ # listening.js, speaking.js, reading.js, writing.js — file tĩnh (§5.9)
+        ├── utils/              # spacing.js, answer.js (chuẩn hóa câu trả lời gõ tay), wordDiff.js (chấm từng từ)
+        ├── composables/        # useSpeech, useSpeechRecognition, useKeyboardShortcuts...
         └── assets/
 ```
 
@@ -149,7 +151,7 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 
 **Học từ mới** (flashcard):
 - Lấy **ngẫu nhiên** các từ CHƯA học (`ORDER BY DBMS_RANDOM.VALUE`) từ **nguồn đang chọn** (xem §5.6), **chỉ phần còn lại của mục tiêu hôm nay**. Mỗi lần Next lưu ngay vào DB, nên thoát ra vào lại sẽ học tiếp từ kế tiếp và số từ đã học hôm nay được giữ.
-- Mặt trước thẻ: **chỉ có từ tiếng Anh** + nút loa (tự phát âm khi thẻ hiện ra). Bấm **biểu tượng xoay tròn** (hoặc Space) để lật thẻ 3D xem loại từ, phiên âm, ngữ nghĩa.
+- Mặt trước thẻ: **chỉ có từ tiếng Anh** + nút loa (tự phát âm khi thẻ hiện ra). Bấm **biểu tượng xoay tròn** (hoặc Space) để lật thẻ 3D xem loại từ, phiên âm, ngữ nghĩa (kèm **mô tả phân biệt** nếu có, xem §6 `NOTE`).
 - Nút **Next** (bấm được ngay, không cần lật) đưa từ vào lịch ôn và sang từ tiếp theo. Lượt từ mới theo mục tiêu ngày học **liền các thẻ** tới hết mục tiêu rồi mới sang ôn (không xen ôn giữa các thẻ).
 - Thanh tiến độ là số từ mới hôm nay / mục tiêu, ví dụ 7/20.
 
@@ -160,6 +162,8 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 
 ### 5.4. Ôn tập (trong Luyện tập)
 - Chọn từ theo SM-2: lấy tối đa 30 từ đến hạn (`next_review_date <= today`); nếu chưa đủ 20 thì bù bằng các từ chưa đến hạn, sai nhiều trước, lâu chưa ôn trước.
+- **Ôn từ học hôm nay** (`GET /study/review?fresh=N`, tối đa 15): mỗi lượt chen trước N từ có log `LEARN` hôm nay (không bị `exclude` loại), ưu tiên từ vừa sai (`repetitions = 0`) rồi lâu chưa gặp lại. Lượt ngay sau khi học xong mục tiêu ngày dùng `fresh = 12` (khoảng nửa lượt), các lượt khác `fresh = 6` (`PracticeView`). Chỉ áp dụng từ học hôm nay; từ cũ theo lịch SM-2.
+- **Từ "Đã nhớ" trong ngày**: bỏ khỏi mọi lượt ôn (kể cả `ids` và `fresh`) khi `USER_WORD_PROGRESS.HIDDEN_ON = today` (V9).
 - Mỗi câu = **gợi ý** (`PromptType`) × **cách trả lời** (`AnswerMode`), backend chọn ngẫu nhiên 1 trong 5 dạng (`ReviewQuestionBuilder`):
 
   | Gợi ý | Chọn 1 trong 4 từ (`CHOICE`) | Gõ từ tiếng Anh (`TYPE`) |
@@ -172,6 +176,7 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
   - **Gõ**: hàng nút cố định "Gợi ý" (chữ cái đầu + số ký tự) · "Kiểm tra" · "Tiếp tục →". Dạng nghe dùng nút loa to trong card gợi ý để nghe lại (không có nút "Nghe lại" riêng). Nút "Kiểm tra" bấm được cả khi ô trống (tính là trả lời sai — chưa biết từ). Bấm Kiểm tra mà **gõ sai** thì **giữ nguyên chữ đã gõ** trong ô (viền đỏ); **để trống** thì **điền từ đúng vào ô nhập**. Cả hai trường hợp đều hiện đầy đủ đáp án ngay bên dưới (`AnswerFeedback`: loại từ, phiên âm, nghĩa, câu đã trả lời) kèm phát âm. So sánh: bỏ khoảng trắng 2 đầu (kể cả tab, NBSP), gộp khoảng trắng giữa, không phân biệt hoa/thường, bỏ ký tự ẩn zero-width/BOM, chuẩn hóa Unicode NFC.
   - Ghi `STUDY_LOG`: chọn = `QUIZ`, gõ = `LISTEN`.
 - **Nút "Tiếp tục →"** (`NextButton`): cố định bên phải hàng nút dưới câu hỏi (dạng chọn: hàng riêng dưới 4 đáp án; dạng gõ: cùng hàng với Gợi ý / Kiểm tra). Chưa trả lời thì là **bỏ qua** (đã thuộc hoặc không muốn trả lời); đã trả lời thì sang câu tiếp. Không có nút "Tiếp tục" to nào khác. Bỏ qua: không gọi API, không tính đúng sai, không đổi lịch SM-2. Từ bỏ qua được hỏi lại một lần sau ít nhất 5 câu nữa nếu lượt còn đủ dài, không thì để lượt sau.
+- **Nút "Đã nhớ"** (trong `NextButton`, ngay trước "Tiếp tục →", chỉ hiện khi chưa trả lời): dành cho từ đã thuộc, không muốn gặp lại trong hôm nay. Gọi `POST /study/review/{wordId}/known {answer}`: tính là **trả lời đúng** (SM-2 như thường, ghi `STUDY_LOG`, tính vào chuỗi 20 câu đúng và mốc 70%), rồi đặt `HIDDEN_ON = today` để từ không xuất hiện lại tới hết ngày; các bản hỏi lại của từ đó trong lượt hiện tại cũng bị bỏ. Bấm xong thì **hiện đáp án**: dạng gõ điền từ đúng vào ô nhập (viền xanh, không hiện khung `AnswerFeedback`), dạng chọn tô xanh ô đúng, kèm **phát âm** từ đó (`speak()`); giữ **1,5 giây** rồi tự sang câu tiếp (Tiếp tục / Enter để đi ngay). Sang ngày mới từ quay lại theo lịch SM-2.
 - **Không lặp gần**: các từ hiện ngẫu nhiên, nhưng một từ không xuất hiện lại trong vòng **5 câu**, tính cả giữa hai lượt liên tiếp (`utils/spacing.js`, `arrangeWithGap`). Kho quá ít từ thì làm tốt nhất có thể.
 - **Trả lời đúng**: tô xanh ô đã chọn / ô nhập, phát âm lại từ và hiện đầy đủ thông tin của từ bên dưới (`AnswerFeedback`: loại từ, phiên âm, nghĩa), **sau 1,5 giây tự sang câu tiếp** (vẫn bấm Tiếp tục / Enter để đi ngay).
 - **Trả lời sai**: dạng chọn chỉ tô đỏ ô đã chọn, **không lộ đáp án**; dạng gõ thì hiện đáp án như trên. Dạng chọn vẫn được **chọn lại** các ô còn lại (ô sai giữ màu đỏ); chọn trúng ở lần sau thì ô đó xanh và cũng tự sang câu tiếp sau 1,5 giây, nhưng điểm và SM-2 chỉ tính **lần chọn đầu tiên** (API answer chỉ gọi 1 lần) (không tô xanh đáp án đúng, không hiện khung đáp án, không phát âm), chờ người dùng bấm "Tiếp tục →" / Enter. Lưu kết quả lỗi cũng dừng lại.
@@ -193,7 +198,7 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 ### 5.6. Kho từ vựng A1–C2 (trên trang Tổng quan)
 - Bảng `VOCAB_LIBRARY` dùng chung (cấp độ, từ, loại từ, phiên âm, nghĩa), ~5.800 từ soạn theo Oxford 3000/5000 + C2, nạp bằng Flyway `V4__vocab_library_data.sql`. Một từ (cùng loại từ) chỉ nằm ở cấp thấp nhất.
 - Trang Tổng quan có section **Kho từ vựng** chia 2 phần: **trên** là thẻ "Kho từ vựng của tôi" cùng kích thước và kiểu với một thẻ cấp độ (icon, tên, số đã học / tổng, thanh tiến độ; toàn bộ từ trong kho: tự thêm + đã học từ các cấp độ; mô tả đầy đủ ở tooltip); **dưới** (ngăn bằng đường kẻ) là "Cấp độ A1–C2": 6 thẻ (lưới 3 cột, 2 cột trên mobile) gồm mã cấp, tên, số đã học / tổng, thanh tiến độ — **không** có nhãn "Đang học" hay dòng "Học tiếp/Học ngay"; cấp đang làm nguồn từ mới chỉ có viền nhẹ. Bấm thẻ cấp độ = đổi nguồn từ mới sang cấp đó; bấm "Kho từ vựng của tôi" = nguồn từ mới là từ tự thêm (`USERS.STUDY_LEVEL` null). Cả hai đều vào Luyện tập ngay; đổi cấp bất cứ lúc nào, tiến độ từng cấp giữ nguyên.
-- **Luyện tập luôn ôn tất cả từ đã học** (tự thêm + từ các cấp độ). Nguồn từ mới hết hoặc trống (vd chưa tự thêm từ nào) thì vào thẳng phần ôn; chỉ khi không có từ nào để ôn mới hiện trạng thái kho trống.
+- **Luyện tập luôn ôn tất cả từ đã học** của ngôn ngữ đó (tự thêm + từ mọi cấp độ / chủ đề), **không phụ thuộc cấp đang chọn** — cấp đang chọn chỉ quyết định nguồn từ mới (`ReviewService.getRound` không lọc theo cấp). Nguồn từ mới hết hoặc trống (vd chưa tự thêm từ nào) thì vào thẳng phần ôn; chỉ khi không có từ nào để ôn mới hiện trạng thái kho trống.
 - Học theo cấp độ: khi cần từ mới, backend chép ngẫu nhiên các từ của cấp đó (chưa có trong kho, theo `LIBRARY_ID` hoặc trùng cả 4 cột) sang `WORDS` kèm `LIBRARY_ID`, rồi học như từ thường. Nên phần ôn tập, Kho từ, thống kê dùng chung dữ liệu. "Kho của tôi" chỉ lấy từ user tự thêm (`LIBRARY_ID` null).
 - Tiến độ một cấp = số từ có `LIBRARY_ID` thuộc cấp đó và đã học (trạng thái khác `NEW`).
 
@@ -207,6 +212,14 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 - File tĩnh `src/data/grammar/irregularVerbs.js`: ~160 động từ, mỗi dòng V1 · V2 · V3 · nghĩa, đánh dấu ★ **thông dụng** (~60). Dạng có "/" là 2 cách đều đúng (learnt/learned, got/gotten). Nhóm quy luật tính tự động từ dạng đầu: **AAA** (cut–cut–cut), **ABB** (V2 = V3), **ABA** (V1 = V3), **ABC** (3 dạng khác nhau).
 - Trang có: ô **tìm kiếm** (theo bất kỳ dạng nào hoặc nghĩa, dùng `normalizeAnswer`), **bộ lọc** Tất cả / ★ Thông dụng / A–A–A / A–B–B / A–B–A / A–B–C (kèm mô tả + ví dụ nhóm), số động từ đang hiện, chế độ **Tự kiểm tra** (che V2, V3; bấm ô "Xem" để mở từng ô; đổi bộ lọc hoặc tắt/bật thì che lại), mỗi dòng có **nút loa đọc cả 3 dạng**, mục **Lưu ý** (was/were, read đọc khác, -t/-ed Anh–Anh/Anh–Mỹ, lie–lay–lain vs lie–lied, hang–hanged, V2 vs V3 dùng khi nào). Desktop là bảng, mobile là danh sách thẻ "go – went – gone". Không gọi API, không lưu tiến độ.
 
+### 5.9. Kỹ năng Nghe · Nói · Đọc · Viết (menu phụ tiếng Anh)
+- 4 mục cuối thanh menu phụ tiếng Anh: **Nghe** (`/listening`), **Nói** (`/speaking`), **Đọc** (`/reading`, bài `/reading/:slug` – route `readingPassage`, `meta.nav = reading`), **Viết** (`/writing`). Nội dung là **file tĩnh** tự soạn trong `src/data/english/skills/` (`listening.js`, `speaking.js`, `reading.js`, `writing.js`), chia cấp **A1 · A2 · B1 · B2** bằng tab (`components/skills/LevelTabs`). Chấm trên trình duyệt, **không lưu tiến độ**, không bảng DB mới. Chữ giao diện ở `locales/skills.js` (khóa `skills` trong `vi.js`).
+- Chấm từng từ dùng chung `utils/wordDiff.js` (`compareWords`: so khớp theo dãy con chung dài nhất, bỏ dấu câu / hoa thường, nháy cong = nháy thẳng, số 0–20 = chữ "eight"; điểm % trừ cả từ thừa) và hiển thị bằng `components/skills/WordCheck` (từ đúng xanh, từ thiếu/sai đỏ). Câu hỏi trắc nghiệm dùng `components/skills/ChoiceQuiz` (chỉ tính lần chọn đầu, tô xanh đáp án đúng, có giải thích).
+- **Nghe**: *Chép chính tả* 8 câu/cấp (loa `SpeakButton`, bấm lần 2 nghe chậm; gõ lại → `WordCheck` + nghĩa) và *Nghe hội thoại* 2 bài/cấp (đọc cả đoạn bằng `speak()`, nút Dừng; "Xem lời thoại" có loa từng câu + bản dịch; 2–3 câu hỏi `ChoiceQuiz`).
+- **Nói**: 8 câu mẫu/cấp kèm mẹo phát âm, nút micro → `composables/useSpeechRecognition` (Web Speech API `SpeechRecognition`/`webkitSpeechRecognition`, `en-US`, 3 phương án nghe được, lấy phương án khớp nhất) → `WordCheck` + "Máy nghe được". **Cặp âm dễ nhầm** (12 cặp: ship/sheep, three/tree, they/day…): nói từng từ, đúng khi máy nghe ra đúng từ đó. Trình duyệt không hỗ trợ (Firefox) / micro bị chặn / không nghe thấy → `AlertBox` hướng dẫn. Micro chỉ chạy trên **https hoặc localhost**.
+- **Đọc**: 28 bài — 6 bài/cấp A1–B2 và 4 bài C1 (tab C1 chỉ có ở trang Đọc). 2 bài đầu mỗi cấp nằm trong `reading.js`, các bài thêm ở `reading/<cấp>.js` và được nối vào `readingLevels`. Từ mới có thể khai báo `forms` khi bài dùng dạng khác (balconies, got used to) để vẫn tô sáng được. Thẻ bài ở `/reading`. Trang bài: khối tiêu đề gradient `hero`, "Nghe cả bài", "Xem bản dịch" (bản dịch dưới từng đoạn); từ mới tô sẵn trong bài (bấm = phát âm + sáng trong danh sách), cột **Từ mới trong bài** có nút **Thêm vào kho** (`wordsApi.create`, 409 = "Đã có trong kho"); cuối bài 3–4 câu hỏi đọc hiểu + điểm, nút Làm lại.
+- **Viết**: *Sắp xếp câu* 6 câu/cấp (bấm các ô chữ để ghép, bấm lại để bỏ; Kiểm tra khi dùng hết ô) và *Dịch câu Việt → Anh* 6 câu/cấp (nhiều đáp án chấp nhận, bỏ qua hoa/thường và dấu câu; sai thì `WordCheck` so với đáp án gần nhất). Luôn hiện đáp án mẫu kèm loa.
+
 ## 6. Database
 
 ```
@@ -217,9 +230,10 @@ USER_WORD_PROGRESS  id, user_id, word_id, status (NEW/LEARNING/REVIEW/MASTERED),
                     last_reviewed_at, correct_count, wrong_count
 STUDY_LOG           id, user_id, word_id, activity_type (LEARN/QUIZ/LISTEN),
                     is_correct, created_at
-VOCAB_LIBRARY       id, level_code (A1..C2), word, part_of_speech, phonetic, meaning
+VOCAB_LIBRARY       id, level_code (A1..C2), word, part_of_speech, phonetic, meaning, note
 ```
 - `USERS.STUDY_LEVEL` (A1..C2, null = kho tự thêm), `WORDS.LIBRARY_ID` (FK tới VOCAB_LIBRARY, null = tự thêm) — thêm ở V3.
+- `NOTE` (V10, trên `VOCAB_LIBRARY` và `WORDS`, không bắt buộc): **mô tả phân biệt** các từ trùng cả nghĩa lẫn loại từ (vd coat "áo khoác dài, dày…" / jacket "áo khoác ngắn tới hông…"). Chỉ soạn cho ~770 mục trong kho có sẵn bị trùng nghĩa, không chứa chính từ đáp án. `WORDS.NOTE` được chép từ kho khi học theo cấp độ (`LibraryRepository.copyToBank`), từ tự thêm không có. Hiện dưới ngữ nghĩa ở mặt sau flashcard và ở gợi ý câu ôn dạng `MEANING`.
 
 - Dùng `GENERATED BY DEFAULT AS IDENTITY`. Tên bảng và cột viết HOA, snake_case.
 - Tạo index cho `user_id`, `(user_id, next_review_date)`, `(user_id, status)`.

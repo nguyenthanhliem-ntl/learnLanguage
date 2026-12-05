@@ -1,6 +1,7 @@
 // All UI text lives here so it is easy to edit (CLAUDE.md §8.5)
 import landing from './landing'
 import korean from './korean'
+import skills from './skills'
 
 export default {
   app: {
@@ -143,6 +144,10 @@ export default {
     grammar: { label: 'Ngữ pháp', short: 'Ngữ pháp' },
     irregular: { label: 'Bất quy tắc', short: 'Bất quy tắc' },
     phrases: { label: 'Cụm từ thông dụng', short: 'Cụm từ' },
+    listening: { label: 'Nghe', short: 'Nghe' },
+    speaking: { label: 'Nói', short: 'Nói' },
+    reading: { label: 'Đọc', short: 'Đọc' },
+    writing: { label: 'Viết', short: 'Viết' },
     korean: { label: 'Tiếng Hàn', short: 'Tiếng Hàn' },
     koreanHangul: { label: 'Bảng chữ Hangul', short: 'Hangul' },
   },
@@ -227,7 +232,7 @@ export default {
   },
   englishHome: {
     title: 'Tiếng Anh',
-    desc: 'Học từ vựng theo cấp độ A1–C2 và chuyên ngành CNTT bằng flashcard và ôn tập SM-2, tự thêm từ của riêng bạn, học 12 thì, bảng động từ bất quy tắc và các cụm từ thông dụng.',
+    desc: 'Học từ vựng theo cấp độ A1–C2 và chuyên ngành CNTT bằng flashcard và ôn tập SM-2, tự thêm từ của riêng bạn, học 12 thì, bảng động từ bất quy tắc, các cụm từ thông dụng và luyện 4 kỹ năng Nghe · Nói · Đọc · Viết.',
   },
   dashboard: {
     languagesTitle: 'Ngôn ngữ đang học',
@@ -361,6 +366,8 @@ export default {
       },
     },
     next: 'Tiếp tục',
+    known: 'Đã nhớ',
+    knownHint: 'Đã thuộc từ này: tính là trả lời đúng và không hỏi lại trong hôm nay (ngày mai vẫn ôn theo lịch)',
     skipHint: 'Bỏ qua câu này (đã thuộc hoặc không muốn trả lời): không tính đúng sai, từ này sẽ được hỏi lại sau',
     listenAgain: 'Nghe lại',
     hint: 'Gợi ý',
@@ -383,11 +390,12 @@ export default {
     bonusSkip: 'Bạn đã bỏ qua 10 câu liên tiếp, học thêm 1 từ mới nhé!',
     chooseLevel: 'Chọn cấp độ khác',
     goalReachedTitle: 'Hôm nay bạn đã học đủ mục tiêu',
-    goalReachedDesc: 'Cấp độ / chủ đề đang chọn chưa có từ nào đã học để ôn. Bạn có thể học thêm vài từ mới của nó ngay bây giờ.',
+    goalReachedDesc: 'Chưa có từ nào đã học để ôn. Bạn có thể học thêm vài từ mới ngay bây giờ.',
     learnExtra: (n) => `Học thêm ${n} từ mới`,
     emptyBankTitle: 'Kho từ đang trống',
     emptyBankDesc: 'Hãy chọn một cấp độ ở trang Cấp độ, hoặc tự thêm từ vào kho, sau đó quay lại đây để luyện tập.',
   },
   landing,
   korean,
+  skills,
 }

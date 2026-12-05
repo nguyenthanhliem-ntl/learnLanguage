@@ -36,6 +36,10 @@ const sectionMenus = {
     { name: 'grammar', icon: 'document', ...t.nav.grammar },
     { name: 'irregularVerbs', icon: 'menu', ...t.nav.irregular },
     { name: 'commonPhrases', icon: 'sparkles', ...t.nav.phrases },
+    { name: 'listening', icon: 'speaker', ...t.nav.listening },
+    { name: 'speaking', icon: 'microphone', ...t.nav.speaking },
+    { name: 'reading', icon: 'newspaper', ...t.nav.reading },
+    { name: 'writing', icon: 'pencil', ...t.nav.writing },
   ],
   ko: [
     { name: 'koreanHome', icon: 'squares', ...t.nav.levels },

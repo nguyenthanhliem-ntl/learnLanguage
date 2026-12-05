@@ -51,6 +51,17 @@ const routes = [
         component: () => import('@/views/english/CommonPhrasesView.vue'),
         meta: EN,
       },
+      // English skills: static lessons, graded in the browser, nothing saved
+      { path: 'listening', name: 'listening', component: () => import('@/views/english/skills/ListeningView.vue'), meta: EN },
+      { path: 'speaking', name: 'speaking', component: () => import('@/views/english/skills/SpeakingView.vue'), meta: EN },
+      { path: 'reading', name: 'reading', component: () => import('@/views/english/skills/ReadingView.vue'), meta: EN },
+      {
+        path: 'reading/:slug',
+        name: 'readingPassage',
+        component: () => import('@/views/english/skills/ReadingPassageView.vue'),
+        meta: { ...EN, nav: 'reading' },
+      },
+      { path: 'writing', name: 'writing', component: () => import('@/views/english/skills/WritingView.vue'), meta: EN },
       {
         path: 'grammar/:slug',
         name: 'grammarTense',
