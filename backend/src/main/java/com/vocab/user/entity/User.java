@@ -30,6 +30,10 @@ public class User {
     @Column(name = "CREATED_AT", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /** Carried by every JWT ("ver" claim); incremented to revoke the tokens issued so far (V11). */
+    @Column(name = "TOKEN_VERSION", nullable = false)
+    private int tokenVersion;
+
     protected User() {
     }
 
@@ -54,6 +58,15 @@ public class User {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    /** Every token issued before stops working (the filter compares its "ver" with this value). */
+    public void revokeTokens() {
+        tokenVersion++;
     }
 
     public Integer getDailyGoal() {

@@ -5,9 +5,14 @@ import java.util.Set;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.vocab.auth.dto.AuthResponse;
 import com.vocab.common.ApiException;
 import com.vocab.common.Passwords;
+import com.vocab.config.JwtService;
+import com.vocab.config.TokenVersionCache;
 import com.vocab.user.dto.ChangePasswordRequest;
 import com.vocab.user.dto.UpdateSettingsRequest;
 import com.vocab.user.dto.UserResponse;
@@ -22,14 +27,23 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final TokenVersionCache tokenVersions;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                       TokenVersionCache tokenVersions) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.tokenVersions = tokenVersions;
     }
 
+    /**
+     * Changes the password and revokes every token issued so far (other devices are signed out).
+     * Returns a new token for the current session so the user stays signed in here.
+     */
     @Transactional
-    public void changePassword(Long userId, ChangePasswordRequest request) {
+    public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
         User user = findUser(userId);
         // 400 rather than 401: a wrong current password does not mean the session expired
         if (!Passwords.matches(passwordEncoder, request.currentPassword(), user.getPasswordHash())) {
@@ -39,6 +53,16 @@ public class UserService {
             throw ApiException.badRequest("SAME_PASSWORD", "Mật khẩu mới phải khác mật khẩu hiện tại");
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.revokeTokens();
+        // Evict after commit, otherwise a concurrent request could cache the old version again
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                tokenVersions.evict(userId);
+            }
+        });
+        return new AuthResponse(jwtService.generate(user.getId(), user.getUsername(), user.getTokenVersion()),
+                UserResponse.from(user));
     }
 
     @Transactional(readOnly = true)

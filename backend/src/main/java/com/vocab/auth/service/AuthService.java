@@ -72,7 +72,8 @@ public class AuthService {
     }
 
     private AuthResponse toResponse(User user) {
-        return new AuthResponse(jwtService.generate(user.getId(), user.getUsername()), UserResponse.from(user));
+        String token = jwtService.generate(user.getId(), user.getUsername(), user.getTokenVersion());
+        return new AuthResponse(token, UserResponse.from(user));
     }
 
     /** Usernames are case-insensitive. */

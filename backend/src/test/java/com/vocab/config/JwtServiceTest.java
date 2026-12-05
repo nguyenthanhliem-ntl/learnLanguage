@@ -21,14 +21,14 @@ class JwtServiceTest {
     void generateThenParse_returnsSameUser() {
         JwtService jwt = service(SECRET, 60);
 
-        String token = jwt.generate(42L, "minh");
+        String token = jwt.generate(42L, "minh", 3);
 
-        assertThat(jwt.parse(token)).contains(new AuthUser(42L, "minh"));
+        assertThat(jwt.parse(token)).contains(new JwtService.TokenClaims(new AuthUser(42L, "minh"), 3));
     }
 
     @Test
     void parse_tokenSignedWithOtherSecret_isRejected() {
-        String token = service("another-secret-another-secret-another-12", 60).generate(1L, "a");
+        String token = service("another-secret-another-secret-another-12", 60).generate(1L, "a", 0);
 
         assertThat(service(SECRET, 60).parse(token)).isEmpty();
     }
@@ -37,7 +37,7 @@ class JwtServiceTest {
     void parse_expiredToken_isRejected() {
         JwtService jwt = service(SECRET, -1);
 
-        assertThat(jwt.parse(jwt.generate(1L, "a"))).isEmpty();
+        assertThat(jwt.parse(jwt.generate(1L, "a", 0))).isEmpty();
     }
 
     @Test

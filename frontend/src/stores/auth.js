@@ -34,8 +34,12 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = await usersApi.updateSettings(settings)
   }
 
+  // The server revokes every older token: keep this session signed in with the new one (practice state is kept)
   async function changePassword(payload) {
-    await usersApi.changePassword(payload)
+    const response = await usersApi.changePassword(payload)
+    setToken(response.token)
+    token.value = response.token
+    user.value = response.user
   }
 
   function logout() {

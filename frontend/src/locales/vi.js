@@ -339,7 +339,7 @@ export default {
     newPassword: 'Mật khẩu mới',
     passwordTooShort: 'Mật khẩu mới cần ít nhất 6 ký tự',
     changePassword: 'Đổi mật khẩu',
-    passwordChanged: 'Đã đổi mật khẩu thành công',
+    passwordChanged: 'Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.',
     dailyGoalTitle: 'Số từ mới mỗi ngày',
     dailyGoalDesc: 'Số từ mới được học trong phần Luyện tập mỗi ngày (sau khi ôn đạt yêu cầu).',
     dailyGoalUnit: 'từ / ngày',
