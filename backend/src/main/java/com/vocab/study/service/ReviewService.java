@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import com.vocab.common.ApiException;
 import com.vocab.common.AppClock;
 import com.vocab.library.Language;
 import com.vocab.study.Sm2Calculator;
+import com.vocab.study.dto.AnswerMode;
 import com.vocab.study.dto.AnswerRequest;
 import com.vocab.study.dto.AnswerResponse;
 import com.vocab.study.dto.ReviewRoundResponse;
@@ -26,7 +28,6 @@ import com.vocab.study.entity.StudyLog;
 import com.vocab.study.entity.UserWordProgress;
 import com.vocab.study.repository.StudyLogRepository;
 import com.vocab.study.repository.UserWordProgressRepository;
-import com.vocab.user.repository.StudyLevelRepository;
 import com.vocab.word.dto.WordResponse;
 import com.vocab.word.dto.WordStatus;
 import com.vocab.word.entity.Word;
@@ -35,49 +36,52 @@ import com.vocab.word.repository.WordRepository;
 /**
  * SM-2 review (CLAUDE.md §5.4): due words first, then words with many mistakes / not reviewed for a long time.
  * Each round has about 20–30 words: up to 30 due words, topped up with not-yet-due words if fewer than 20.
+ * Words learned today can be mixed in first ({@code fresh}) so they are practised again the same day.
  */
 @Service
 public class ReviewService {
 
     public static final int MIN_ROUND = 20;
     public static final int MAX_ROUND = 30;
+    /** Upper bound of words learned today mixed into one round. */
+    public static final int MAX_FRESH = 15;
 
     private final UserWordProgressRepository progressRepository;
     private final WordRepository wordRepository;
     private final StudyLogRepository studyLogRepository;
     private final ReviewQuestionBuilder questionBuilder;
-    private final StudyLevelRepository studyLevelRepository;
     private final Sm2Calculator sm2;
     private final AppClock clock;
 
     public ReviewService(UserWordProgressRepository progressRepository, WordRepository wordRepository,
                          StudyLogRepository studyLogRepository, ReviewQuestionBuilder questionBuilder,
-                         StudyLevelRepository studyLevelRepository,
                          Sm2Calculator sm2, AppClock clock) {
         this.progressRepository = progressRepository;
         this.wordRepository = wordRepository;
         this.studyLogRepository = studyLogRepository;
         this.questionBuilder = questionBuilder;
-        this.studyLevelRepository = studyLevelRepository;
         this.sm2 = sm2;
         this.clock = clock;
     }
 
     /**
-     * Builds one review round. Only words of the level / topic being studied are reviewed
-     * (studying from the self-added bank: every learned word of the language).
+     * Builds one review round from every learned word of the language (self-added and from all levels / topics),
+     * whatever level new words currently come from.
      *
      * @param language language of the round
      * @param ids     if given: review exactly these words (e.g. words just answered wrong); {@code exclude} is ignored
      * @param exclude words already reviewed in this session, not picked again
+     * @param fresh   how many words learned today to mix in (they come back every round, {@code exclude} does not apply
+     *                to them), so new words are practised again the same day instead of only tomorrow
      */
     @Transactional(readOnly = true)
-    public ReviewRoundResponse getRound(Long userId, Language language, Collection<Long> ids, Collection<Long> exclude) {
+    public ReviewRoundResponse getRound(Long userId, Language language, Collection<Long> ids, Collection<Long> exclude,
+                                        Integer fresh) {
         String lang = language.code();
-        String level = studyLevelRepository.find(userId, lang);
+        String level = null; // null = all levels (the repository queries can still narrow to one level)
         List<UserWordProgress> selected = (ids != null && !ids.isEmpty())
-                ? progressRepository.findLearnedByWordIds(userId, ids).stream().limit(MAX_ROUND).toList()
-                : selectBySchedule(userId, lang, level, exclude);
+                ? progressRepository.findLearnedByWordIds(userId, clock.today(), ids).stream().limit(MAX_ROUND).toList()
+                : selectWithFresh(userId, lang, level, exclude, fresh == null ? 0 : fresh);
 
         List<WordResponse> words = toWordResponses(userId, selected);
         return new ReviewRoundResponse(
@@ -85,16 +89,35 @@ public class ReviewService {
                 progressRepository.countLearned(userId, lang, level));
     }
 
-    private List<UserWordProgress> selectBySchedule(Long userId, String lang, String level, Collection<Long> exclude) {
+    /** Words learned today first (up to {@code fresh}), then the usual SM-2 selection for the rest of the round. */
+    private List<UserWordProgress> selectWithFresh(Long userId, String lang, String level, Collection<Long> exclude,
+                                                   int fresh) {
+        int freshCount = Math.min(Math.max(fresh, 0), MAX_FRESH);
+        List<UserWordProgress> result = new ArrayList<>();
+        if (freshCount > 0) {
+            LocalDate today = clock.today();
+            result.addAll(progressRepository.findLearnedBetween(userId, lang, level, today, today.atStartOfDay(),
+                    today.plusDays(1).atStartOfDay(), PageRequest.of(0, freshCount)));
+        }
+        Set<Long> skip = new HashSet<>(exclude == null ? List.of() : exclude);
+        result.forEach(p -> skip.add(p.getWordId()));
+        result.addAll(selectBySchedule(userId, lang, level, skip, MAX_ROUND - result.size(),
+                Math.max(MIN_ROUND - result.size(), 0)));
+        return result;
+    }
+
+    /** Up to {@code max} due words; topped up with not-yet-due words when there are fewer than {@code min}. */
+    private List<UserWordProgress> selectBySchedule(Long userId, String lang, String level, Collection<Long> exclude,
+                                                    int max, int min) {
         LocalDate today = clock.today();
         // "not in" with an empty list is invalid SQL: use an id that does not exist
         Collection<Long> safeExclude = (exclude == null || exclude.isEmpty()) ? List.of(-1L) : exclude;
 
         List<UserWordProgress> result = new ArrayList<>(
-                progressRepository.findDue(userId, lang, level, today, safeExclude, PageRequest.of(0, MAX_ROUND)));
-        if (result.size() < MIN_ROUND) {
+                progressRepository.findDue(userId, lang, level, today, safeExclude, PageRequest.of(0, max)));
+        if (result.size() < min) {
             result.addAll(progressRepository.findNotDue(userId, lang, level, today, safeExclude,
-                    PageRequest.of(0, MIN_ROUND - result.size())));
+                    PageRequest.of(0, min - result.size())));
         }
         return result;
     }
@@ -140,5 +163,16 @@ public class ReviewService {
 
         return new AnswerResponse(wordId, WordStatus.from(progress.getStatus()), progress.getIntervalDays(),
                 progress.getNextReviewDate());
+    }
+
+    /**
+     * "Already known": recorded as a correct answer (SM-2 as usual), then the word is left out of review
+     * for the rest of today. It comes back from tomorrow on, following its schedule.
+     */
+    @Transactional
+    public AnswerResponse markKnown(Long userId, Long wordId, AnswerMode answer) {
+        AnswerResponse response = answer(userId, wordId, new AnswerRequest(answer, true));
+        progressRepository.findByUserIdAndWordId(userId, wordId).ifPresent(p -> p.hideOn(clock.today()));
+        return response;
     }
 }

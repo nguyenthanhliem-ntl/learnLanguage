@@ -2,26 +2,42 @@
 import AppIcon from '@/components/ui/AppIcon.vue'
 import t from '@/locales/vi'
 
-// "Continue →" button pinned to the right of the question's button row.
-// Not answered yet: skip this question. Answered: go to the next question.
+// Buttons pinned to the right of the question's button row:
+// - "Already known" (only before answering): counted as correct, the word is not asked again today.
+// - "Continue →": not answered yet = skip this question; answered = go to the next question.
 defineProps({
   answered: { type: Boolean, default: false },
 })
-defineEmits(['next'])
+defineEmits(['next', 'known'])
 </script>
 
 <template>
-  <button
-    type="button"
-    class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-sm font-medium transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
-    :class="answered ? 'text-primary-600 hover:text-primary-700' : 'text-ink-500 hover:text-ink-900'"
-    :title="answered ? undefined : t.review.skipHint"
-    @click="$emit('next')"
-  >
-    {{ t.review.next }}
-    <AppIcon
-      name="arrowRight"
-      class="h-4 w-4"
-    />
-  </button>
+  <span class="ml-auto inline-flex shrink-0 items-center gap-2">
+    <button
+      v-if="!answered"
+      type="button"
+      class="inline-flex items-center gap-1 rounded-full border border-success/60 px-3 py-1.5 text-sm font-medium text-success transition hover:bg-success/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
+      :title="t.review.knownHint"
+      @click="$emit('known')"
+    >
+      <AppIcon
+        name="check"
+        class="h-4 w-4"
+      />
+      {{ t.review.known }}
+    </button>
+    <button
+      type="button"
+      class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
+      :class="answered ? 'border-primary-600/60 text-primary-600 hover:text-primary-700' : 'border-border text-ink-500 hover:border-ink-400 hover:text-ink-900'"
+      :title="answered ? undefined : t.review.skipHint"
+      @click="$emit('next')"
+    >
+      {{ t.review.next }}
+      <AppIcon
+        name="arrowRight"
+        class="h-4 w-4"
+      />
+    </button>
+  </span>
 </template>

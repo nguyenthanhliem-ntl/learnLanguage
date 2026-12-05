@@ -11,14 +11,21 @@ import QuestionPrompt from './QuestionPrompt.vue'
 const props = defineProps({
   question: { type: Object, required: true }, // { word, prompt, options: [{ id, word }] }
 })
-const emit = defineEmits(['answered', 'solved', 'next'])
+const emit = defineEmits(['answered', 'solved', 'next', 'known'])
 
 const wrongIds = ref(new Set())
 const solved = ref(false)
-const answered = computed(() => solved.value || wrongIds.value.size > 0)
+const known = ref(false) // "Already known" pressed: the correct option turns green
+const answered = computed(() => solved.value || known.value || wrongIds.value.size > 0)
+
+function markKnown() {
+  if (answered.value) return
+  known.value = true
+  emit('known')
+}
 
 function choose(option) {
-  if (solved.value || wrongIds.value.has(option.id)) return
+  if (solved.value || known.value || wrongIds.value.has(option.id)) return
   const correct = option.id === props.question.word.id
   const first = !answered.value
   if (correct) solved.value = true
@@ -28,12 +35,12 @@ function choose(option) {
 }
 
 function isDisabled(option) {
-  return solved.value || wrongIds.value.has(option.id)
+  return solved.value || known.value || wrongIds.value.has(option.id)
 }
 
 function optionClass(option) {
   if (wrongIds.value.has(option.id)) return 'border-danger bg-danger/10 text-danger'
-  if (solved.value) {
+  if (solved.value || known.value) {
     return option.id === props.question.word.id
       ? 'border-success bg-success/10 text-success'
       : 'border-border bg-surface opacity-50'
@@ -76,6 +83,7 @@ useKeyboardShortcuts(Object.fromEntries(
       <NextButton
         :answered="answered"
         @next="emit('next')"
+        @known="markKnown"
       />
     </div>
 

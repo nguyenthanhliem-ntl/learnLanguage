@@ -50,13 +50,22 @@ public class StudyController {
     /**
      * One review round of 20–30 words of one language ({@code lang}, default English) based on SM-2.
      * {@code exclude}: words already reviewed in this session. {@code ids}: review exactly these words (e.g. words just answered wrong).
+     * {@code fresh}: number of words learned today to mix into the round.
      */
     @GetMapping("/review")
     public ReviewRoundResponse review(@AuthenticationPrincipal AuthUser user,
                                       @RequestParam(required = false) String lang,
                                       @RequestParam(required = false) List<Long> ids,
-                                      @RequestParam(required = false) List<Long> exclude) {
-        return reviewService.getRound(user.id(), Language.parse(lang), ids, exclude);
+                                      @RequestParam(required = false) List<Long> exclude,
+                                      @RequestParam(required = false) Integer fresh) {
+        return reviewService.getRound(user.id(), Language.parse(lang), ids, exclude, fresh);
+    }
+
+    /** "Already known": counted as a correct answer and hidden from review for the rest of today. */
+    @PostMapping("/review/{wordId}/known")
+    public AnswerResponse known(@AuthenticationPrincipal AuthUser user, @PathVariable Long wordId,
+                                @Valid @RequestBody AnswerRequest request) {
+        return reviewService.markKnown(user.id(), wordId, request.answer());
     }
 
     @PostMapping("/review/{wordId}/answer")

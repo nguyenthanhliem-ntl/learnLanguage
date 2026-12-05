@@ -62,10 +62,15 @@ async function onAnswered({ correct, answer }) {
     autoNext.value = true
     speak(q.word.word)
   }
+  await saveThenMoveOn(q, answeredAt, () => studyApi.answer(q.word.id, { answer: q.answer, correct }))
+}
+
+/** Saves the answer, then moves on: right away if "Continue" was pressed meanwhile, else 1.5 s after answering when auto-next is on. */
+async function saveThenMoveOn(q, answeredAt, save) {
   saving.value = true
   saveError.value = false
   try {
-    await studyApi.answer(q.word.id, { answer: q.answer, correct })
+    await save()
   } catch {
     saveError.value = true
   } finally {
@@ -119,6 +124,24 @@ function onNext() {
   else skip()
 }
 
+/**
+ * "Already known": counted as a correct first answer (SM-2, streak, 70% rule), the backend hides the word for the
+ * rest of today, and its re-asked copies are removed from this round. The question shows the answer (typed into the
+ * input / correct option in green) and moves on after 1.5 s, like a correct answer.
+ */
+async function onKnown() {
+  if (feedback.value) return
+  const q = current.value
+  const answeredAt = Date.now()
+  feedback.value = { correct: true, answer: q.word.word }
+  results.value.push({ word: q.word, correct: true, skipped: false })
+  emit('answered', { correct: true })
+  queue.value = queue.value.filter((x, i) => i <= index.value || x.word.id !== q.word.id)
+  autoNext.value = true
+  speak(q.word.word)
+  await saveThenMoveOn(q, answeredAt, () => studyApi.known(q.word.id, { answer: q.answer }))
+}
+
 async function skip() {
   if (feedback.value) return
   const q = current.value
@@ -156,6 +179,7 @@ useKeyboardShortcuts({ Enter: next })
         @answered="onAnswered"
         @solved="onSolved"
         @next="onNext"
+        @known="onKnown"
       />
       <TypeQuestion
         v-else
@@ -163,6 +187,7 @@ useKeyboardShortcuts({ Enter: next })
         :question="current"
         @answered="onAnswered"
         @next="onNext"
+        @known="onKnown"
       />
     </Transition>
 

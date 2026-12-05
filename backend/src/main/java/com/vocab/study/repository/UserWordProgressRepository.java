@@ -1,6 +1,7 @@
 package com.vocab.study.repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -25,13 +26,16 @@ public interface UserWordProgressRepository extends JpaRepository<UserWordProgre
             + " and (:level is null or w.libraryId in"
             + " (select v.id from LibraryWord v where v.languageCode = :lang and v.levelCode = :level)))";
 
+    /** Not marked "Already known" today. */
+    String NOT_HIDDEN = " and (p.hiddenOn is null or p.hiddenOn <> :today)";
+
     Optional<UserWordProgress> findByUserIdAndWordId(Long userId, Long wordId);
 
     @Query("select count(p) from UserWordProgress p where " + LEARNED_IN)
     long countLearned(@Param("userId") Long userId, @Param("lang") String lang, @Param("level") String level);
 
     /** Words due for review (next_review_date <= today), earliest due first. {@code exclude} must not be empty. */
-    @Query("select p from UserWordProgress p where " + LEARNED_IN
+    @Query("select p from UserWordProgress p where " + LEARNED_IN + NOT_HIDDEN
             + " and p.nextReviewDate <= :today and p.wordId not in :exclude"
             + " order by p.nextReviewDate, p.id")
     List<UserWordProgress> findDue(@Param("userId") Long userId, @Param("lang") String lang,
@@ -39,14 +43,28 @@ public interface UserWordProgressRepository extends JpaRepository<UserWordProgre
                                    @Param("exclude") Collection<Long> exclude, Pageable pageable);
 
     /** Words not due yet: most mistakes first, then least recently reviewed. {@code exclude} must not be empty. */
-    @Query("select p from UserWordProgress p where " + LEARNED_IN
+    @Query("select p from UserWordProgress p where " + LEARNED_IN + NOT_HIDDEN
             + " and (p.nextReviewDate is null or p.nextReviewDate > :today) and p.wordId not in :exclude"
             + " order by p.wrongCount desc, p.lastReviewedAt asc nulls first, p.id")
     List<UserWordProgress> findNotDue(@Param("userId") Long userId, @Param("lang") String lang,
                                       @Param("level") String level, @Param("today") LocalDate today,
                                       @Param("exclude") Collection<Long> exclude, Pageable pageable);
 
-    @Query("select p from UserWordProgress p where " + LEARNED + " and p.wordId in :wordIds")
-    List<UserWordProgress> findLearnedByWordIds(@Param("userId") Long userId,
+    /**
+     * Words of the current level learned (LEARN log) in [from, to), e.g. today: words answered wrong since then
+     * first (repetitions back to 0), then the least recently seen.
+     */
+    @Query("select p from UserWordProgress p where " + LEARNED_IN + NOT_HIDDEN
+            + " and p.wordId in (select l.wordId from StudyLog l where l.userId = :userId"
+            + " and l.activityType = com.vocab.study.entity.ActivityType.LEARN"
+            + " and l.createdAt >= :from and l.createdAt < :to)"
+            + " order by p.repetitions asc, p.lastReviewedAt asc nulls first, p.id")
+    List<UserWordProgress> findLearnedBetween(@Param("userId") Long userId, @Param("lang") String lang,
+                                              @Param("level") String level, @Param("today") LocalDate today,
+                                              @Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                              Pageable pageable);
+
+    @Query("select p from UserWordProgress p where " + LEARNED + NOT_HIDDEN + " and p.wordId in :wordIds")
+    List<UserWordProgress> findLearnedByWordIds(@Param("userId") Long userId, @Param("today") LocalDate today,
                                                 @Param("wordIds") Collection<Long> wordIds);
 }

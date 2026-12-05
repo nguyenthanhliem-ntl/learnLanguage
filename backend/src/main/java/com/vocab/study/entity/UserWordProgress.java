@@ -47,6 +47,10 @@ public class UserWordProgress {
     @Column(name = "NEXT_REVIEW_DATE")
     private LocalDate nextReviewDate;
 
+    /** Day the user marked the word "Already known": it is left out of review for the rest of that day. */
+    @Column(name = "HIDDEN_ON")
+    private LocalDate hiddenOn;
+
     @Column(name = "LAST_REVIEWED_AT")
     private LocalDateTime lastReviewedAt;
 
@@ -130,6 +134,15 @@ public class UserWordProgress {
 
     public Integer getRepetitions() {
         return repetitions;
+    }
+
+    /** Leaves the word out of review for the rest of {@code day}. */
+    public void hideOn(LocalDate day) {
+        this.hiddenOn = day;
+    }
+
+    public LocalDate getHiddenOn() {
+        return hiddenOn;
     }
 
     public LocalDate getNextReviewDate() {

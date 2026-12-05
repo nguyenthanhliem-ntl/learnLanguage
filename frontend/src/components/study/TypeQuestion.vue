@@ -15,7 +15,7 @@ import t from '@/locales/vi'
 const props = defineProps({
   question: { type: Object, required: true }, // { word, prompt }
 })
-const emit = defineEmits(['answered', 'next'])
+const emit = defineEmits(['answered', 'next', 'known'])
 
 const answer = ref('')
 const showHint = ref(false)
@@ -36,6 +36,16 @@ function check() {
   // (AnswerFeedback pronounces the word when it appears)
   if (!result.value && typed.value === '') answer.value = target.value
   emit('answered', { correct: result.value, answer: typed.value })
+}
+
+// "Already known": put the correct word into the input (green), no details box below
+const known = ref(false)
+function markKnown() {
+  if (result.value !== null) return
+  known.value = true
+  answer.value = target.value
+  result.value = true
+  emit('known')
 }
 
 onMounted(async () => {
@@ -100,12 +110,13 @@ onMounted(async () => {
       <NextButton
         :answered="result !== null"
         @next="emit('next')"
+        @known="markKnown"
       />
     </div>
 
     <!-- Answered: show the full word details (when correct, ReviewSession already pronounced it) -->
     <AnswerFeedback
-      v-if="result !== null"
+      v-if="result !== null && !known"
       :word="question.word"
       :correct="result"
       :user-answer="result ? '' : typed"

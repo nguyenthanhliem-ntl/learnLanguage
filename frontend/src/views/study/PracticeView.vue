@@ -20,6 +20,8 @@ import t from '@/locales/vi'
  * - Every login must pass the first review round (>= 70% on first answers) before new words.
  *   Exception: choosing a level / topic card (?start=learn) goes straight to new words of that bank.
  * - Review only covers words of the level / topic being studied (the backend filters by the current level).
+ * - Words learned today come back the same day: the first round after the daily new words is about half new words,
+ *   every later round mixes in FRESH_PER_ROUND of them (words answered wrong and least recently seen first).
  *     Not passed: the next round uses other learned words; with fewer than 10 others, the words just answered wrong are reviewed again.
  * - New words learned today are saved in the backend after each Next, so leaving and coming back continues with the next word.
  * - No new words left today (or in the bank): go back to reviewing learned words; after a full cycle, start a new one.
@@ -31,6 +33,8 @@ const MIN_NEXT_ROUND = 10
 const BONUS_STREAK = 20
 const BONUS_SKIPS = 10
 const EXTRA_WORDS = 10 // "Learn more" after today's goal is reached
+const FRESH_PER_ROUND = 6 // words learned today mixed into every review round
+const FRESH_AFTER_LEARN = 12 // first round right after the daily new words: about half of it
 
 const practice = usePracticeStore()
 const route = useRoute()
@@ -46,8 +50,9 @@ const roundNo = ref(0)
 let reviewedIds = new Set() // words reviewed in the current cycle
 let retryAction = null
 
-async function fetchQuestions(params) {
-  const res = await studyApi.getReview({ ...params, lang: lang.code })
+// Rounds chosen by schedule also mix in words learned today; rounds of given ids do not
+async function fetchQuestions(params = {}, fresh = FRESH_PER_ROUND) {
+  const res = await studyApi.getReview({ ...params, lang: lang.code, fresh: params.ids?.length ? 0 : fresh })
   return res.questions
 }
 
@@ -109,11 +114,12 @@ function onSkipped() {
 }
 
 /** Keep reviewing learned words; once every word in the cycle has been reviewed, start a new cycle (from the beginning). */
-async function continueReview(priority = []) {
-  let qs = await fetchQuestions({ exclude: [...reviewedIds] })
-  if (qs.length === 0 && reviewedIds.size > 0) {
+async function continueReview(priority = [], fresh = FRESH_PER_ROUND) {
+  let qs = await fetchQuestions({ exclude: [...reviewedIds] }, fresh)
+  // Cycle finished: nothing new besides words learned today (they always come back), so start a new cycle
+  if (reviewedIds.size > 0 && qs.every((q) => reviewedIds.has(q.word.id))) {
     reviewedIds = new Set()
-    qs = await fetchQuestions()
+    qs = await fetchQuestions({}, fresh)
   }
   // Bonus word not in the round (not due yet): fetch a question for that word alone
   const missing = priority.filter((id) => !qs.some((q) => q.word.id === id))
@@ -202,8 +208,10 @@ function onLearnFinished({ learnedIds = [], reason = null } = {}) {
   // Bonus word (a single word): it appears within the first 10 questions of the next review round.
   // Daily-goal new words: learn them all in one go, then continue reviewing as usual.
   const priority = bonusReason.value ? learnedIds : []
+  // After the daily new words, the next round is about half words learned today
+  const fresh = bonusReason.value ? FRESH_PER_ROUND : FRESH_AFTER_LEARN
   // An empty new-word source (e.g. no self-added words yet) still reviews learned words; with nothing to review, continueReview shows the empty bank state
-  run(() => continueReview(priority))
+  run(() => continueReview(priority, fresh))
 }
 
 function retry() {

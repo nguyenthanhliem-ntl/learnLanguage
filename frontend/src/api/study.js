@@ -9,14 +9,20 @@ export const studyApi = {
 
   // One review round of 20–30 words. exclude: words reviewed this session; ids: review exactly these words.
   // Send lists as "1,2,3" so Spring can read them as List<Long>.
-  getReview: ({ ids = [], exclude = [], lang = 'en' } = {}) =>
+  // fresh: how many words learned today to mix in (they come back every round)
+  getReview: ({ ids = [], exclude = [], lang = 'en', fresh = 0 } = {}) =>
     http.get('/study/review', {
       params: {
         lang,
+        fresh: fresh || undefined,
         ids: ids.length ? ids.join(',') : undefined,
         exclude: exclude.length ? exclude.join(',') : undefined,
       },
     }).then((res) => res.data),
+
+  // "Already known": counted as correct and hidden from review for the rest of today. answer: 'CHOICE' | 'TYPE'
+  known: (wordId, { answer }) =>
+    http.post(`/study/review/${wordId}/known`, { answer, correct: true }).then((res) => res.data),
 
   // answer: 'CHOICE' | 'TYPE'
   answer: (wordId, { answer, correct }) =>
