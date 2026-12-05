@@ -89,7 +89,9 @@ cd frontend && npm install
 cd frontend && npm run dev                 # chạy ở http://localhost:5173
 cd frontend && npm run build
 cd frontend && npm run lint
+cd frontend && npm test                    # Vitest (src/**/*.test.js): wordDiff, answer, spacing
 ```
+- `npm test` chạy qua `scripts/test.mjs`: chuyển về đúng chữ hoa/thường của thư mục rồi mới nạp Vitest, vì trên Windows terminal mở ở `d:\...` (ổ đĩa chữ thường, vd VS Code) làm Vitest nạp module 2 lần và mọi file test lỗi "Cannot read properties of undefined (reading 'config')".
 
 Cấu hình DB và JWT secret lấy từ biến môi trường: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`. Không commit thông tin thật.
 
