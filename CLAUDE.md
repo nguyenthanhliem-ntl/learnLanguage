@@ -251,7 +251,8 @@ GET    /words/import/template       # tải file mẫu
 POST   /study/new?lang=&limit=      POST /study/new/{wordId}/remember   # POST vì có thể chép từ của cấp độ vào kho; remember bấm 2 lần không lỗi
 GET    /study/review?lang=&exclude=1,2&ids=3,4&fresh=   # exclude / ids tối đa 200 id (vượt = 400 TOO_MANY_IDS); client chỉ gửi 200 id gần nhất. 1 lượt ôn 20–30 câu {questions: [{word, prompt: LISTEN|MEANING|PHONETIC, answer: CHOICE|TYPE, options}]}
 POST   /study/review/{wordId}/answer  {answer: CHOICE|TYPE, correct}
-GET    /stats/dashboard             GET  /stats/activity?days=7      GET /stats/monthly?month=2026-10
+GET    /stats/dashboard?lang=en     GET  /stats/activity?days=7&lang=      GET /stats/monthly?month=2026-10&lang=
+       # dashboard: 1 ngôn ngữ (mặc định en, vì mục tiêu ngày tính riêng từng ngôn ngữ); activity/monthly: bỏ lang = mọi ngôn ngữ
 GET    /library/levels              # {currentLevel, myBank (toàn bộ kho), levels A1–C2}
 PUT    /library/level {level}       # A1..C2 hoặc null = kho tự thêm
 ```
