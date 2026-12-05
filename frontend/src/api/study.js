@@ -1,9 +1,13 @@
 import http from './http'
 
+// The server accepts at most this many ids in exclude / ids (they travel in the URL)
+export const MAX_ID_LIST = 200
+
 export const studyApi = {
   // Without limit: what is left of today's goal. With limit: "Learn more".
+  // POST because the server may copy words of the selected level into the bank
   getNew: (limit, lang = 'en') =>
-    http.get('/study/new', { params: { lang, limit: limit || undefined } }).then((res) => res.data),
+    http.post('/study/new', null, { params: { lang, limit: limit || undefined } }).then((res) => res.data),
 
   remember: (wordId) => http.post(`/study/new/${wordId}/remember`).then((res) => res.data),
 
@@ -15,8 +19,9 @@ export const studyApi = {
       params: {
         lang,
         fresh: fresh || undefined,
-        ids: ids.length ? ids.join(',') : undefined,
-        exclude: exclude.length ? exclude.join(',') : undefined,
+        ids: ids.length ? ids.slice(0, MAX_ID_LIST).join(',') : undefined,
+        // Only the most recent words: the oldest ones of a long cycle may come back a little earlier
+        exclude: exclude.length ? exclude.slice(-MAX_ID_LIST).join(',') : undefined,
       },
     }).then((res) => res.data),
 

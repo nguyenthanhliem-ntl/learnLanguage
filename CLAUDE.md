@@ -157,7 +157,7 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 
 **Sau khi hết từ mới** (đủ mục tiêu hôm nay hoặc kho hết từ mới): **tự quay lại ôn các từ đã học**, không bắt người dùng chọn học thêm. Ôn liên tục từng lượt; đã ôn hết các từ trong vòng thì bắt đầu vòng mới (hiện lại các từ đã học).
 
-**Từ thưởng**: trong phần ôn liên tục (sau lượt ôn đầu phiên), cứ **đúng 20 câu liên tiếp** (chỉ tính lần trả lời đầu; sai thì đếm lại từ 0, bỏ qua không tính) thì dừng lượt ôn sau câu hiện tại, học thêm **1 từ mới** (`GET /study/new?limit=1`, không tính mục tiêu, có dòng báo "Bạn đã đúng 20 câu liên tiếp...") rồi quay lại ôn. Chưa đủ 20 thì ôn tiếp.
+**Từ thưởng**: trong phần ôn liên tục (sau lượt ôn đầu phiên), cứ **đúng 20 câu liên tiếp** (chỉ tính lần trả lời đầu; sai thì đếm lại từ 0, bỏ qua không tính) thì dừng lượt ôn sau câu hiện tại, học thêm **1 từ mới** (`POST /study/new?limit=1`, không tính mục tiêu, có dòng báo "Bạn đã đúng 20 câu liên tiếp...") rồi quay lại ôn. Chưa đủ 20 thì ôn tiếp.
 - Tương tự, **bỏ qua 10 câu liên tiếp** (bấm "Tiếp tục →" khi chưa trả lời; trả lời bất kỳ câu nào, đúng hay sai, thì đếm lại từ 0) cũng được học thêm **1 từ mới**, dòng báo "Bạn đã bỏ qua 10 câu liên tiếp, học thêm 1 từ mới nhé!". Sau mỗi từ thưởng cả hai bộ đếm về 0. Quy tắc bỏ qua 10 câu **tính cả ở lượt ôn đầu phiên**: đủ 10 lần là dừng lượt ôn ngay, học từ thưởng, rồi quay lại ôn (lượt ôn đầu chưa đạt thì vẫn phải đạt 70% mới tới phần học từ mới theo mục tiêu). Quy tắc đúng 20 câu chỉ tính ở phần ôn liên tục. **Chỉ từ thưởng (từ mới đơn lẻ)** mới có quy tắc: học xong thì từ đó **nằm trong 10 câu ôn kế tiếp** (vị trí ngẫu nhiên; `utils/spacing.js` `placeWithin`, `NEW_WORD_WITHIN = 10`); lượt lấy về chưa có từ đó thì lấy thêm câu hỏi cho riêng nó (`ids`), lượt quá ngắn thì bù thêm từ đã học khác; câu bỏ qua được hỏi lại không chen lên trước từ thưởng chưa hỏi. Không áp dụng cho lượt từ mới theo mục tiêu ngày. Kho trống thì hiện trạng thái rỗng với nút Thêm từ / Import Excel. Người dùng thoát bằng nút "Kết thúc" hoặc menu.
 
 ### 5.4. Ôn tập (trong Luyện tập)
@@ -248,8 +248,8 @@ GET    /words?q=&page=&size=        POST /words      PUT /words/{id}   DELETE /w
 GET    /words/check?word=&partOfSpeech=&phonetic=&meaning=&excludeId=   # kiểm tra trùng khi nhập tay
 POST   /words/import                # multipart file
 GET    /words/import/template       # tải file mẫu
-GET    /study/new?limit=            POST /study/new/{wordId}/remember
-GET    /study/review?exclude=1,2&ids=3,4   # 1 lượt ôn 20–30 câu {questions: [{word, prompt: LISTEN|MEANING|PHONETIC, answer: CHOICE|TYPE, options}]}
+POST   /study/new?lang=&limit=      POST /study/new/{wordId}/remember   # POST vì có thể chép từ của cấp độ vào kho; remember bấm 2 lần không lỗi
+GET    /study/review?lang=&exclude=1,2&ids=3,4&fresh=   # exclude / ids tối đa 200 id (vượt = 400 TOO_MANY_IDS); client chỉ gửi 200 id gần nhất. 1 lượt ôn 20–30 câu {questions: [{word, prompt: LISTEN|MEANING|PHONETIC, answer: CHOICE|TYPE, options}]}
 POST   /study/review/{wordId}/answer  {answer: CHOICE|TYPE, correct}
 GET    /stats/dashboard             GET  /stats/activity?days=7      GET /stats/monthly?month=2026-10
 GET    /library/levels              # {currentLevel, myBank (toàn bộ kho), levels A1–C2}

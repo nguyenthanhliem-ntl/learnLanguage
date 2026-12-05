@@ -35,7 +35,8 @@ public class StudyController {
         this.reviewService = reviewService;
     }
 
-    @GetMapping("/new")
+    /** POST: may copy words of the selected level into the user's bank (not a safe, repeatable GET). */
+    @PostMapping("/new")
     public NewWordsResponse newWords(@AuthenticationPrincipal AuthUser user,
                                      @RequestParam(required = false) String lang,
                                      @RequestParam(required = false) Integer limit) {

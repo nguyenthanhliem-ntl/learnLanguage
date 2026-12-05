@@ -75,6 +75,17 @@ const priorityIds = ref([])
 const roundKind = ref('review')
 
 function startRound(qs, priority = []) {
+  // Nothing to ask (e.g. the words answered wrong were hidden with "Already known" or deleted): ReviewSession needs at
+  // least one question. First review: nothing left to check, go on to new words; otherwise show the empty state.
+  if (!qs.length) {
+    if (!practice.isPassed(lang.code)) {
+      practice.setReviewPassed(true, lang.code)
+      goLearn()
+    } else {
+      mode.value = 'empty'
+    }
+    return
+  }
   questions.value = qs
   priorityIds.value = priority
   roundKind.value = practice.isPassed(lang.code) ? 'review' : 'gate'

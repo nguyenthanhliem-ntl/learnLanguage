@@ -45,6 +45,8 @@ public class ReviewService {
     public static final int MAX_ROUND = 30;
     /** Upper bound of words learned today mixed into one round. */
     public static final int MAX_FRESH = 15;
+    /** Most ids accepted in {@code ids} / {@code exclude} (the client only sends the most recent ones). */
+    public static final int MAX_ID_LIST = 200;
 
     private final UserWordProgressRepository progressRepository;
     private final WordRepository wordRepository;
@@ -77,6 +79,10 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public ReviewRoundResponse getRound(Long userId, Language language, Collection<Long> ids, Collection<Long> exclude,
                                         Integer fresh) {
+        // The lists travel in the URL and end up in an SQL "in (...)" (Oracle allows at most 1000 items)
+        if ((ids != null && ids.size() > MAX_ID_LIST) || (exclude != null && exclude.size() > MAX_ID_LIST)) {
+            throw ApiException.badRequest("TOO_MANY_IDS", "Danh sách từ gửi lên quá dài (tối đa " + MAX_ID_LIST + " từ)");
+        }
         String lang = language.code();
         String level = null; // null = all levels (the repository queries can still narrow to one level)
         List<UserWordProgress> selected = (ids != null && !ids.isEmpty())
