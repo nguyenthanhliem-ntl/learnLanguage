@@ -188,7 +188,7 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 - Trạng thái hiển thị trong Kho từ: không có tiến độ hoặc `NEW` = Chưa học, `LEARNING`/`REVIEW` = Đang học, `MASTERED` = Đã thuộc.
 
 **SM-2** (đặt trong `study/Sm2Calculator.java`, phải có unit test):
-- Đúng: lần 1 thì `interval = 1`, lần 2 thì `interval = 3`, sau đó `interval = round(interval * easeFactor)`.
+- Đúng: lần 1 thì `interval = 1`, lần 2 thì `interval = 3`, sau đó `interval = round(interval * easeFactor)`; rồi `easeFactor = min(2.5, easeFactor + 0.1)` (`CORRECT_BONUS`) để từ từng sai hồi lại khoảng cách, không kẹt mãi ở chu kỳ ngắn.
 - Sai: `repetitions = 0`, `interval = 1`, `easeFactor = max(1.3, easeFactor - 0.2)`.
 - Ease factor bắt đầu ở 2.5. Từ có `interval >= 21` thì chuyển trạng thái `MASTERED`.
 - `interval` tối đa `MAX_INTERVAL = 3650` ngày (cột `INTERVAL_DAYS` là `NUMBER(5)`).
@@ -227,7 +227,7 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 ## 6. Database
 
 ```
-USERS               id, username (unique), password_hash, daily_goal, created_at
+USERS               id, username (unique), password_hash, daily_goal, created_at, token_version (V11)
 WORDS               id, user_id, word, part_of_speech, phonetic, meaning, created_at, updated_at
 USER_WORD_PROGRESS  id, user_id, word_id, status (NEW/LEARNING/REVIEW/MASTERED),
                     ease_factor, interval_days, repetitions, next_review_date,
@@ -247,7 +247,7 @@ VOCAB_LIBRARY       id, level_code (A1..C2), word, part_of_speech, phonetic, mea
 
 ```
 POST   /auth/register | /auth/login
-GET    /users/me                    PUT /users/me/settings      PUT /users/me/password {currentPassword, newPassword}
+GET    /users/me                    PUT /users/me/settings      PUT /users/me/password {currentPassword, newPassword} → {token, user}
 GET    /words?q=&page=&size=        POST /words      PUT /words/{id}   DELETE /words/{id}
 GET    /words/check?word=&partOfSpeech=&phonetic=&meaning=&excludeId=   # kiểm tra trùng khi nhập tay
 POST   /words/import                # multipart file
@@ -339,8 +339,13 @@ Không làm section bảng giá và không dùng testimonial giả. Nếu cần 
 - Theo luồng controller → service → repository. Controller chỉ nhận và trả DTO (dùng Java `record`), không trả entity.
 - Validate bằng Bean Validation. Xử lý lỗi tập trung ở `@RestControllerAdvice`, trả thông báo lỗi tiếng Việt theo dạng `{ code, message, details }`.
 - Mọi query đều lọc theo `userId` của user đang đăng nhập.
-- Đặt `@Transactional` ở tầng service. Import Excel chạy trong 1 transaction và insert theo batch.
-- Viết test cho `Sm2Calculator`, `WordService` (kiểm tra trùng), `ExcelImportService`, `ReviewQuestionBuilder` (đáp án nhiễu của trắc nghiệm) và `StreakCalculator`.
+- Đặt `@Transactional` ở tầng service. Import Excel đọc file **ngoài** transaction (không giữ kết nối DB lúc parse), chỉ bước insert theo batch (`WordService.insertBatch`) có transaction.
+- Vi phạm ràng buộc DB (`DataIntegrityViolationException`, thường do 2 request đua nhau) trả **409 CONFLICT**, không phải 500. `remember` bấm 2 lần cùng lúc thì chạy lại trong transaction mới và trả kết quả bình thường.
+- Mật khẩu: BCrypt chỉ nhận 72 **byte** → `@MaxUtf8Bytes` trên mật khẩu đăng ký / mật khẩu mới (400), `Passwords.matches` coi mật khẩu quá dài là sai (không ném lỗi). Đăng nhập với tên không tồn tại vẫn chạy BCrypt với hash giả (không lộ tài khoản qua thời gian phản hồi).
+- JWT có claim `ver` = `USERS.TOKEN_VERSION` (V11); `JwtAuthFilter` bỏ token có `ver` cũ (cache 30 giây ở `TokenVersionCache`). Đổi mật khẩu tăng version (thiết bị khác bị đăng xuất) và trả token mới cho phiên hiện tại.
+- **Quyết định thiết kế**: kết quả đúng/sai do client gửi lên (`POST /study/review/{id}/answer {correct}`) và câu hỏi chứa sẵn đáp án. Chấp nhận được vì đây là app học cá nhân, gian lận chỉ hại chính người học; đổi sang chấm ở server chỉ cần khi có bảng xếp hạng / thi đua giữa người dùng.
+- Thêm từ bằng tay và import Excel **chỉ cho tiếng Anh** (`WordService.ensureManualEntrySupported`, `?lang=ko` → 400 `MANUAL_ENTRY_NOT_SUPPORTED`); từ tiếng Hàn chỉ đến từ các cấp TOPIK.
+- Viết test cho `Sm2Calculator`, `WordService` (kiểm tra trùng), `ExcelImportService`, `ReviewQuestionBuilder` (đáp án nhiễu của trắc nghiệm), `StreakCalculator`, `Passwords` / `@MaxUtf8Bytes` và `TokenVersionCache`.
 
 **Frontend**
 - Chỉ dùng `<script setup>` và Composition API. Component đặt tên PascalCase.

@@ -187,4 +187,12 @@ class WordServiceTest {
                 .isInstanceOf(ApiException.class)
                 .extracting("code").isEqualTo("NOT_FOUND");
     }
+
+    @Test
+    void manualEntry_onlyEnglish() {
+        service.ensureManualEntrySupported(Language.EN); // no exception
+        assertThatThrownBy(() -> service.ensureManualEntrySupported(Language.KO))
+                .isInstanceOf(ApiException.class)
+                .extracting("code").isEqualTo("MANUAL_ENTRY_NOT_SUPPORTED");
+    }
 }

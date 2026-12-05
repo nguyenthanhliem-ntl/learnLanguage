@@ -103,7 +103,20 @@ class Sm2CalculatorTest {
 
         Result r = sm2.next(afterWrong, true);
 
-        assertThat(r.state()).isEqualTo(new State(2.3, 1, 1));
+        assertThat(r.state()).isEqualTo(new State(2.4, 1, 1)); // ease recovers by 0.1
+    }
+
+    @Test
+    void correctAnswers_raiseEaseFactorBackUpTo25() {
+        State s = new State(1.3, 1, 0); // after several mistakes
+        for (int i = 0; i < 3; i++) {
+            s = sm2.next(s, true).state();
+        }
+        assertThat(s.easeFactor()).isEqualTo(1.6); // 1.3 + 3 x 0.1, no floating-point drift
+        for (int i = 0; i < 20; i++) {
+            s = sm2.next(s, true).state();
+        }
+        assertThat(s.easeFactor()).isEqualTo(Sm2Calculator.INITIAL_EASE_FACTOR); // never above 2.5
     }
 
     @Test

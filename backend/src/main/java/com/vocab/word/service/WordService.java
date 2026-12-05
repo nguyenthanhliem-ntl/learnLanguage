@@ -121,6 +121,17 @@ public class WordService {
                 WordResponse::from);
     }
 
+    /**
+     * Words are added by hand / by Excel only to the English bank (the Korean menu only learns from the TOPIK levels).
+     * Asking for another language is rejected explicitly instead of silently saving an English word.
+     */
+    public void ensureManualEntrySupported(Language language) {
+        if (language != Language.EN) {
+            throw ApiException.badRequest("MANUAL_ENTRY_NOT_SUPPORTED",
+                    "Chỉ thêm từ bằng tay hoặc import Excel được cho tiếng Anh");
+        }
+    }
+
     @Transactional
     public WordResponse create(Long userId, WordRequest request) {
         NewWord w = cleaned(request);

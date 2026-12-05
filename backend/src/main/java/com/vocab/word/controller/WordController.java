@@ -70,7 +70,9 @@ public class WordController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public WordResponse create(@AuthenticationPrincipal AuthUser user, @Valid @RequestBody WordRequest request) {
+    public WordResponse create(@AuthenticationPrincipal AuthUser user, @RequestParam(required = false) String lang,
+                               @Valid @RequestBody WordRequest request) {
+        wordService.ensureManualEntrySupported(Language.parse(lang));
         return wordService.create(user.id(), request);
     }
 
@@ -87,7 +89,9 @@ public class WordController {
     }
 
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ImportResult importExcel(@AuthenticationPrincipal AuthUser user, @RequestPart("file") MultipartFile file) {
+    public ImportResult importExcel(@AuthenticationPrincipal AuthUser user, @RequestParam(required = false) String lang,
+                                    @RequestPart("file") MultipartFile file) {
+        wordService.ensureManualEntrySupported(Language.parse(lang));
         return excelImportService.importFile(user.id(), file);
     }
 
