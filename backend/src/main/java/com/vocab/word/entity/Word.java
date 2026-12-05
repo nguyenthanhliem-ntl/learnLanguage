@@ -42,6 +42,10 @@ public class Word {
     @Column(name = "LIBRARY_ID", insertable = false, updatable = false)
     private Long libraryId;
 
+    /** How this word differs from others with the same meaning (e.g. coat vs jacket). Copied from the library only. */
+    @Column(name = "NOTE", insertable = false, updatable = false, length = 500)
+    private String note;
+
     @Column(name = "CREATED_AT", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -100,6 +104,10 @@ public class Word {
 
     public Long getLibraryId() {
         return libraryId;
+    }
+
+    public String getNote() {
+        return note;
     }
 
     public LocalDateTime getCreatedAt() {

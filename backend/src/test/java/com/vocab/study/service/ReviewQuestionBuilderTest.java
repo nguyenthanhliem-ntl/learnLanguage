@@ -21,7 +21,7 @@ import com.vocab.word.service.WordService;
 class ReviewQuestionBuilderTest {
 
     private static WordResponse word(long id, String text, String phonetic) {
-        return new WordResponse(id, text, "noun", phonetic, "nghĩa " + text, WordStatus.LEARNING, null, null);
+        return new WordResponse(id, text, "noun", phonetic, "nghĩa " + text, null, WordStatus.LEARNING, null, null);
     }
 
     private static WordResponse word(long id, String text) {

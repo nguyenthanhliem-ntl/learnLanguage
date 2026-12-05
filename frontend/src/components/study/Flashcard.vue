@@ -84,6 +84,13 @@ onMounted(() => {
         <p class="mt-2 break-words text-2xl font-semibold sm:text-3xl">
           {{ word.meaning }}
         </p>
+        <!-- How it differs from other words with the same meaning (e.g. coat vs jacket) -->
+        <p
+          v-if="word.note"
+          class="mt-3 max-w-md break-words text-sm text-white/80"
+        >
+          {{ word.note }}
+        </p>
         <button
           type="button"
           class="absolute bottom-6 flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40"

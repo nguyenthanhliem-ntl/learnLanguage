@@ -11,13 +11,14 @@ public record WordResponse(
         String partOfSpeech,
         String phonetic,
         String meaning,
+        String note,
         WordStatus status,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {
 
     public static WordResponse from(Word word, ProgressStatus progress) {
         return new WordResponse(word.getId(), word.getWord(), word.getPartOfSpeech(), word.getPhonetic(),
-                word.getMeaning(), WordStatus.from(progress), word.getCreatedAt(), word.getUpdatedAt());
+                word.getMeaning(), word.getNote(), WordStatus.from(progress), word.getCreatedAt(), word.getUpdatedAt());
     }
 
     public static WordResponse from(WordRow row) {

@@ -65,6 +65,13 @@ defineExpose({ listen })
       <p class="mt-2 break-words text-2xl font-bold sm:text-3xl">
         {{ question.word.meaning }}
       </p>
+      <!-- Tells apart words with the same meaning (e.g. coat vs jacket) -->
+      <p
+        v-if="question.word.note"
+        class="mx-auto mt-2 max-w-md break-words text-sm text-ink-500"
+      >
+        {{ question.word.note }}
+      </p>
     </template>
 
     <!-- Part of speech + phonetic + speaker, meaning below -->

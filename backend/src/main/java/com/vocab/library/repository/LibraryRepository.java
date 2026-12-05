@@ -59,8 +59,8 @@ public interface LibraryRepository extends Repository<LibraryWord, Long> {
     /** Copies up to {@code limit} random words of the level (not yet in the bank) into the user's bank. */
     @Modifying
     @Query(value = """
-            insert into WORDS (USER_ID, LANGUAGE_CODE, WORD, PART_OF_SPEECH, PHONETIC, MEANING, LIBRARY_ID, CREATED_AT, UPDATED_AT)
-            select :userId, x.LANGUAGE_CODE, x.WORD, x.PART_OF_SPEECH, x.PHONETIC, x.MEANING, x.ID, systimestamp, systimestamp
+            insert into WORDS (USER_ID, LANGUAGE_CODE, WORD, PART_OF_SPEECH, PHONETIC, MEANING, NOTE, LIBRARY_ID, CREATED_AT, UPDATED_AT)
+            select :userId, x.LANGUAGE_CODE, x.WORD, x.PART_OF_SPEECH, x.PHONETIC, x.MEANING, x.NOTE, x.ID, systimestamp, systimestamp
             from (select v.* from VOCAB_LIBRARY v where
             """ + NOT_IN_BANK + """
                   order by dbms_random.value
