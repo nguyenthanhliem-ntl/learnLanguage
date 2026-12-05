@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vocab.common.ApiException;
+import com.vocab.common.Passwords;
 import com.vocab.user.dto.ChangePasswordRequest;
 import com.vocab.user.dto.UpdateSettingsRequest;
 import com.vocab.user.dto.UserResponse;
@@ -31,7 +32,7 @@ public class UserService {
     public void changePassword(Long userId, ChangePasswordRequest request) {
         User user = findUser(userId);
         // 400 rather than 401: a wrong current password does not mean the session expired
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+        if (!Passwords.matches(passwordEncoder, request.currentPassword(), user.getPasswordHash())) {
             throw ApiException.badRequest("WRONG_PASSWORD", "Mật khẩu hiện tại không đúng");
         }
         if (request.currentPassword().equals(request.newPassword())) {

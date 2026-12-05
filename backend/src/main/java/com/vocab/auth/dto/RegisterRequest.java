@@ -1,5 +1,7 @@
 package com.vocab.auth.dto;
 
+import com.vocab.common.validation.MaxUtf8Bytes;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -12,5 +14,6 @@ public record RegisterRequest(
 
         @NotBlank(message = "Vui lòng nhập mật khẩu")
         @Size(min = 6, max = 72, message = "Mật khẩu dài từ 6 đến 72 ký tự")
+        @MaxUtf8Bytes
         String password) {
 }

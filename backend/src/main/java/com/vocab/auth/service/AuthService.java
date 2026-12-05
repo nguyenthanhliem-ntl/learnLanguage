@@ -1,6 +1,8 @@
 package com.vocab.auth.service;
 
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -13,6 +15,7 @@ import com.vocab.auth.dto.LoginRequest;
 import com.vocab.auth.dto.RegisterRequest;
 import com.vocab.common.ApiException;
 import com.vocab.common.AppClock;
+import com.vocab.common.Passwords;
 import com.vocab.config.JwtService;
 import com.vocab.user.dto.UserResponse;
 import com.vocab.user.entity.User;
@@ -26,6 +29,8 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AppClock clock;
+    /** Hash of a random password, checked when the username does not exist (same cost as a real check). */
+    private final String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, AppClock clock) {
@@ -33,6 +38,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.clock = clock;
+        this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -54,11 +60,15 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByUsername(normalize(request.username()))
-                .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
-                        "Tên đăng nhập hoặc mật khẩu không đúng"));
-        return toResponse(user);
+        Optional<User> found = userRepository.findByUsername(normalize(request.username()));
+        // Unknown username: still run BCrypt against a dummy hash, so the response time does not reveal
+        // whether the account exists
+        String hash = found.map(User::getPasswordHash).orElse(dummyHash);
+        boolean ok = Passwords.matches(passwordEncoder, request.password(), hash);
+        if (found.isEmpty() || !ok) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Tên đăng nhập hoặc mật khẩu không đúng");
+        }
+        return toResponse(found.get());
     }
 
     private AuthResponse toResponse(User user) {
