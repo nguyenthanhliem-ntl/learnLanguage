@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.vocab.library.Language;
 import com.vocab.library.dto.LevelSummary;
 import com.vocab.library.dto.LibraryOverview;
+import com.vocab.library.dto.LookupEntry;
 import com.vocab.library.repository.LibraryRepository;
 import com.vocab.user.repository.StudyLevelRepository;
 
@@ -57,6 +58,22 @@ public class LibraryService {
         String parsed = (level == null || level.isBlank()) ? null : language.parseLevel(level);
         studyLevelRepository.save(userId, language.code(), parsed);
         return overview(userId, language);
+    }
+
+    /**
+     * Meanings of a word as it appears in a text (books, studied, going...) from the shared level bank,
+     * also trying its forms without regular endings. Empty when nothing matches or the input is not one word.
+     */
+    @Transactional(readOnly = true)
+    public List<LookupEntry> lookup(Language language, String word) {
+        List<String> forms = WordForms.candidates(word);
+        if (forms.isEmpty()) {
+            return List.of();
+        }
+        return libraryRepository.lookup(language.code(), forms.get(0), forms).stream()
+                .map(r -> new LookupEntry((String) r[0], (String) r[1], (String) r[2], (String) r[3],
+                        (String) r[4], (String) r[5]))
+                .toList();
     }
 
     private static long toLong(Object value) {

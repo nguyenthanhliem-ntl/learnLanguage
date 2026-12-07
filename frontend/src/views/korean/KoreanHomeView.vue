@@ -2,9 +2,10 @@
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import LevelLibrary from '@/components/library/LevelLibrary.vue'
+import SectionCards from '@/components/library/SectionCards.vue'
 import t from '@/locales/vi'
 
-// Korean home: short intro, the beginner path (Hangul → TOPIK 1 vocabulary → beginner grammar)
+// Korean home: short intro, the Korean pages as cards, the beginner path (Hangul → TOPIK 1 vocabulary → beginner grammar)
 // and the TOPIK 1–6 vocabulary bank (same component as the English Dashboard, in Korean mode).
 const tk = t.korean
 </script>
@@ -25,6 +26,8 @@ const tk = t.korean
         {{ tk.home.desc }}
       </p>
     </header>
+
+    <SectionCards section="ko" />
 
     <section>
       <h2 class="text-lg font-semibold sm:text-xl">

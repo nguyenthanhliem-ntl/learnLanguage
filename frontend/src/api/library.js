@@ -6,4 +6,9 @@ export const libraryApi = {
 
   // level: a level of that language, null = study from the self-added bank. Returns the updated overview.
   setLevel: (lang, level) => http.put('/library/level', { language: lang, level }).then((res) => res.data),
+
+  // Meanings of a word as written in a text (books, studied...) from the level bank: [{word, partOfSpeech, phonetic,
+  // meaning, note, level}]. The popup shows its own loading state, so no loading bar.
+  lookup: (word, lang = 'en') =>
+    http.get('/library/lookup', { params: { lang, word }, silent: true }).then((res) => res.data),
 }

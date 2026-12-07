@@ -1,5 +1,6 @@
 package com.vocab.library.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.Modifying;
@@ -68,4 +69,18 @@ public interface LibraryRepository extends Repository<LibraryWord, Long> {
             """, nativeQuery = true)
     int copyToBank(@Param("userId") Long userId, @Param("lang") String lang, @Param("level") String level,
                    @Param("limit") int limit);
+
+    /**
+     * Entries of one language whose word is one of {@code forms} (lower case), the exact word {@code word} first,
+     * then by level: [WORD, PART_OF_SPEECH, PHONETIC, MEANING, NOTE, LEVEL_CODE].
+     */
+    @Query(value = """
+            select v.WORD, v.PART_OF_SPEECH, v.PHONETIC, v.MEANING, v.NOTE, v.LEVEL_CODE
+            from VOCAB_LIBRARY v
+            where v.LANGUAGE_CODE = :lang and lower(v.WORD) in (:forms)
+            order by case when lower(v.WORD) = :word then 0 else 1 end, v.LEVEL_CODE, v.ID
+            fetch first 8 rows only
+            """, nativeQuery = true)
+    List<Object[]> lookup(@Param("lang") String lang, @Param("word") String word,
+                          @Param("forms") Collection<String> forms);
 }

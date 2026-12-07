@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppLogo from '@/components/ui/AppLogo.vue'
 import UserMenu from '@/components/ui/UserMenu.vue'
+import { sectionHomes, sectionMenus } from '@/router/sectionMenus'
 import t from '@/locales/vi'
 
 const auth = useAuthStore()
@@ -12,8 +13,9 @@ const route = useRoute()
 
 // Main menu: Dashboard (all languages) · Languages (dropdown: English, Korean, ...).
 // Shared by the header (desktop) and the bottom navigation (mobile).
-// Each language is a section (route meta "section") with its own sub-menu shown under the header.
-// Adding a language: one entry in the dropdown and one list in sectionMenus.
+// Each language is a section (route meta "section"): its pages are cards on the language home page
+// (SectionCards); the other pages of the section show a breadcrumb back to that home page.
+// Adding a language: one entry in the dropdown and one list in router/sectionMenus.js.
 const navItems = [
   { key: 'dashboard', name: 'dashboard', icon: 'home', ...t.nav.dashboard },
   {
@@ -27,33 +29,15 @@ const navItems = [
   },
 ]
 
-const sectionMenus = {
-  en: [
-    { name: 'englishHome', icon: 'squares', ...t.nav.levels },
-    { name: 'practice', icon: 'book', ...t.nav.practice },
-    { name: 'words', icon: 'stack', ...t.nav.words },
-    { name: 'addWord', icon: 'plus', ...t.nav.addWord },
-    { name: 'grammar', icon: 'document', ...t.nav.grammar },
-    { name: 'irregularVerbs', icon: 'menu', ...t.nav.irregular },
-    { name: 'commonPhrases', icon: 'sparkles', ...t.nav.phrases },
-    { name: 'listening', icon: 'speaker', ...t.nav.listening },
-    { name: 'speaking', icon: 'microphone', ...t.nav.speaking },
-    { name: 'reading', icon: 'newspaper', ...t.nav.reading },
-    { name: 'writing', icon: 'pencil', ...t.nav.writing },
-  ],
-  ko: [
-    { name: 'koreanHome', icon: 'squares', ...t.nav.levels },
-    { name: 'koreanHangul', icon: 'language', ...t.nav.koreanHangul },
-    { name: 'koreanPractice', icon: 'book', ...t.nav.practice },
-    { name: 'koreanWords', icon: 'stack', ...t.nav.words },
-    { name: 'koreanGrammar', icon: 'document', ...t.nav.grammar },
-  ],
-}
-
 const routeNav = computed(() => route.meta.nav ?? route.name)
 const section = computed(() => route.meta.section ?? null)
-// Sub-menu of the language being viewed (none on the Dashboard / Account pages)
-const sectionMenu = computed(() => sectionMenus[section.value] ?? [])
+// Breadcrumb "Language › Page" on the pages of a section, except its home page
+const sectionHome = computed(() => sectionHomes[section.value] ?? null)
+const breadcrumbPage = computed(() =>
+  sectionHome.value && route.name !== sectionHome.value.name
+    ? (sectionMenus[section.value].find((i) => i.name === routeNav.value) ?? null)
+    : null,
+)
 const currentLanguage = computed(() => navItems[1].children.find((c) => c.section === section.value) ?? null)
 
 const isChildActive = (child) => child.section === section.value
@@ -194,37 +178,50 @@ onMounted(() => {
 
         <UserMenu />
       </div>
-
-      <!-- Sub-menu of the language being viewed -->
-      <nav
-        v-if="sectionMenu.length"
-        class="border-t border-border"
-        :aria-label="currentLanguage?.label"
-      >
-        <ul class="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-1.5">
-          <li
-            v-for="item in sectionMenu"
-            :key="item.name"
-            class="shrink-0"
-          >
-            <RouterLink
-              :to="{ name: item.name }"
-              class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
-              :class="routeNav === item.name ? 'bg-primary-50 text-primary-600' : 'text-ink-500 hover:bg-canvas hover:text-ink-900'"
-              :aria-current="routeNav === item.name ? 'page' : undefined"
-            >
-              <AppIcon
-                :name="item.icon"
-                class="h-4 w-4"
-              />
-              {{ item.label }}
-            </RouterLink>
-          </li>
-        </ul>
-      </nav>
     </header>
 
     <main class="mx-auto max-w-6xl px-4 pb-28 pt-6 md:pb-12 md:pt-8">
+      <!-- Breadcrumb: back to the language home page, where its pages are listed as cards -->
+      <nav
+        v-if="breadcrumbPage"
+        class="mb-4"
+        :aria-label="t.sections.breadcrumb"
+      >
+        <ol class="flex flex-wrap items-center gap-1.5 text-sm">
+          <li>
+            <RouterLink
+              :to="{ name: sectionHome.name }"
+              class="inline-flex items-center gap-1 rounded-full font-medium text-primary-600 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
+            >
+              <AppIcon
+                name="chevronLeft"
+                class="h-4 w-4"
+              />
+              {{ sectionHome.label }}
+            </RouterLink>
+          </li>
+          <li
+            class="text-ink-500"
+            aria-hidden="true"
+          >
+            /
+          </li>
+          <li>
+            <RouterLink
+              v-if="route.name !== breadcrumbPage.name"
+              :to="{ name: breadcrumbPage.name }"
+              class="text-ink-500 hover:text-ink-900"
+            >
+              {{ breadcrumbPage.label }}
+            </RouterLink>
+            <span
+              v-else
+              class="text-ink-900"
+              aria-current="page"
+            >{{ breadcrumbPage.label }}</span>
+          </li>
+        </ol>
+      </nav>
       <RouterView />
     </main>
 

@@ -1,9 +1,10 @@
 <script setup>
 import LevelLibrary from '@/components/library/LevelLibrary.vue'
+import SectionCards from '@/components/library/SectionCards.vue'
 import t from '@/locales/vi'
 
-// English home: short intro and the A1–C2 vocabulary bank (choosing a level opens Practice).
-// The other English pages are in the sub-menu under the header.
+// English home: short intro, the English pages as cards, then the A1–C2 vocabulary bank
+// (choosing a level opens Practice).
 </script>
 
 <template>
@@ -20,6 +21,8 @@ import t from '@/locales/vi'
         {{ t.englishHome.desc }}
       </p>
     </header>
+
+    <SectionCards section="en" />
 
     <LevelLibrary />
   </div>
