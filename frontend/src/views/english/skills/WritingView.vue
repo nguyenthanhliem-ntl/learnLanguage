@@ -2,16 +2,20 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { writingLevels } from '@/data/english/skills/writing'
 import { compareWords, wordKeys } from '@/utils/wordDiff'
+import { useSkillResults } from '@/composables/useSkillResults'
+import AlertBox from '@/components/ui/AlertBox.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import SpeakButton from '@/components/ui/SpeakButton.vue'
 import LevelTabs from '@/components/skills/LevelTabs.vue'
 import SkillHeader from '@/components/skills/SkillHeader.vue'
+import SkillResult from '@/components/skills/SkillResult.vue'
 import WordCheck from '@/components/skills/WordCheck.vue'
 import t from '@/locales/vi'
 
 // Writing (CLAUDE.md §5.9): build sentences from shuffled words, and translate Vietnamese sentences into English
-// (several accepted answers; case, punctuation and extra spaces are ignored). Static content, nothing saved.
+// (several accepted answers; case, punctuation and extra spaces are ignored). Static content graded in the browser;
+// the score of each finished set (reorder / translate of a level) is saved (useSkillResults).
 const tw = t.skills.writing
 const codes = writingLevels.map((l) => l.code)
 const level = ref(codes[0])
@@ -34,16 +38,22 @@ function tilesOf(sentence) {
 }
 const reorder = reactive([])
 const translate = reactive([])
-function reset() {
+function resetReorder() {
   reorder.splice(0, reorder.length, ...data.value.reorder.map((item) => ({
     tiles: shuffle(tilesOf(item.sentence).map((text, id) => ({ id, text }))),
     chosen: [],
     result: null,
   })))
+}
+function resetTranslate() {
   translate.splice(0, translate.length, ...data.value.translate.map(() => ({ value: '', result: null, diff: null })))
 }
-reset()
-watch(level, reset)
+resetReorder()
+resetTranslate()
+watch(level, () => {
+  resetReorder()
+  resetTranslate()
+})
 
 function pickTile(s, tile) {
   if (s.result !== null || s.chosen.includes(tile.id)) return
@@ -82,6 +92,34 @@ function retryTranslate(i) {
 
 const doneReorder = computed(() => reorder.filter((s) => s.result !== null).length)
 const doneTranslate = computed(() => translate.filter((s) => s.result !== null).length)
+
+// ---- Saved results: each set is saved once it is finished
+const { byExercise, saveError, track } = useSkillResults('WRITING')
+const reorderKey = computed(() => `reorder-${level.value.toLowerCase()}`)
+const translateKey = computed(() => `translate-${level.value.toLowerCase()}`)
+const reorderComplete = computed(() => reorder.length > 0 && doneReorder.value === reorder.length)
+const translateComplete = computed(() => translate.length > 0 && doneTranslate.value === translate.length)
+const scoreOf = (list) => () => ({ correct: list.filter((s) => s.result === true).length, total: list.length })
+const reorderAttempt = track({
+  exercise: () => reorderKey.value,
+  level: () => level.value,
+  complete: () => reorderComplete.value,
+  score: scoreOf(reorder),
+})
+const translateAttempt = track({
+  exercise: () => translateKey.value,
+  level: () => level.value,
+  complete: () => translateComplete.value,
+  score: scoreOf(translate),
+})
+function retryAllReorder() {
+  resetReorder()
+  reorderAttempt.reset()
+}
+function retryAllTranslate() {
+  resetTranslate()
+  translateAttempt.reset()
+}
 </script>
 
 <template>
@@ -95,6 +133,10 @@ const doneTranslate = computed(() => translate.filter((s) => s.result !== null).
       v-model="level"
       :levels="codes"
     />
+    <AlertBox
+      v-if="saveError"
+      :message="t.skills.result.saveFailed(saveError)"
+    />
 
     <!-- Reorder -->
     <section class="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
@@ -104,6 +146,12 @@ const doneTranslate = computed(() => translate.filter((s) => s.result !== null).
         </h2>
         <span class="text-sm text-ink-500">{{ t.skills.progress(doneReorder, reorder.length) }}</span>
       </div>
+      <SkillResult
+        class="mt-2"
+        :summary="byExercise[reorderKey]"
+        :show-retry="reorderComplete"
+        @retry="retryAllReorder"
+      />
       <p class="mt-1 text-sm text-ink-500">
         {{ tw.reorderDesc }}
       </p>
@@ -211,6 +259,12 @@ const doneTranslate = computed(() => translate.filter((s) => s.result !== null).
         </h2>
         <span class="text-sm text-ink-500">{{ t.skills.progress(doneTranslate, translate.length) }}</span>
       </div>
+      <SkillResult
+        class="mt-2"
+        :summary="byExercise[translateKey]"
+        :show-retry="translateComplete"
+        @retry="retryAllTranslate"
+      />
       <p class="mt-1 text-sm text-ink-500">
         {{ tw.translateDesc }}
       </p>

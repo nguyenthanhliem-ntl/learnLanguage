@@ -5,6 +5,7 @@ import t from '@/locales/vi'
 
 // Multiple-choice questions (reading / listening comprehension). Only the first pick of each question counts;
 // after picking, the correct option is green, a wrong pick is red, and the explanation (if any) is shown.
+// Emits "complete" { correct, total } when the last question is answered.
 const props = defineProps({
   questions: { type: Array, required: true }, // [{ q, options, answer, explain? }]
 })
@@ -18,6 +19,12 @@ watch(() => props.questions, reset)
 
 const answered = computed(() => picked.filter((p) => p !== null).length)
 const correct = computed(() => picked.filter((p, i) => p === props.questions[i]?.answer).length)
+
+// Every question answered (again after reset): the score of this attempt, saved by the page
+const emit = defineEmits(['complete'])
+watch(answered, (n, old) => {
+  if (n > old && n === props.questions.length) emit('complete', { correct: correct.value, total: n })
+})
 
 function optionClass(qi, oi) {
   const p = picked[qi]

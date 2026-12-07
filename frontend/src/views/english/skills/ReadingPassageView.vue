@@ -1,18 +1,25 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { readingLevels } from '@/data/english/skills/reading'
+import { irregularVerbs } from '@/data/grammar/irregularVerbs'
+import { libraryApi } from '@/api/library'
 import { wordsApi } from '@/api/words'
 import { useSpeech } from '@/composables/useSpeech'
+import { useSkillResults } from '@/composables/useSkillResults'
+import { levelLabel } from '@/composables/useStudyLanguage'
+import AlertBox from '@/components/ui/AlertBox.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SpeakButton from '@/components/ui/SpeakButton.vue'
 import ChoiceQuiz from '@/components/skills/ChoiceQuiz.vue'
+import SkillResult from '@/components/skills/SkillResult.vue'
 import t from '@/locales/vi'
 
-// One reading passage: text with the key words highlighted (tap = pronounce + show it in the word list),
-// translation per paragraph, key words that can be added to the word bank, then comprehension questions.
+// One reading passage: every word can be tapped (pronounce + a popup with its meanings from the level bank and
+// "Add to my review bank"); the key words are highlighted and listed beside the text; translation per paragraph,
+// then comprehension questions. Added words go to "My vocabulary bank" (self-added words) like the Add word page.
 const tr = t.skills.reading
 const route = useRoute()
 
@@ -25,8 +32,14 @@ const found = computed(() => {
 })
 const passage = computed(() => found.value?.passage)
 
+// Saved results: the comprehension questions of a passage are one set (key = passage slug)
+const { byExercise, saveError, save } = useSkillResults('READING')
+function onQuizComplete(score) {
+  save({ level: found.value.level, exercise: passage.value.slug, ...score })
+}
+
 const showVi = ref(false)
-const selected = ref(null) // key word tapped in the text
+const selected = ref(null) // key word tapped in the text (highlighted in the list)
 const quiz = ref(null)
 
 // Key words inside the text (longest first so "older sister" wins over "sister"); simple endings are matched too,
@@ -39,30 +52,40 @@ const entryByTerm = computed(() => {
   return map
 })
 const termRegex = computed(() => {
-  if (!passage.value) return null
   const terms = [...entryByTerm.value.keys()].sort((a, b) => b.length - a.length)
+  if (!terms.length) return null
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return new RegExp(`\\b(${terms.map(esc).join('|')})(?:s|es|d|ed|ing)?\\b`, 'gi')
 })
-function segments(text) {
-  const re = termRegex.value
-  const out = []
+
+// Any other word of the text is a tappable token too
+const WORD_RE = /[A-Za-z]+(?:['’-][A-Za-z]+)*/g
+function pushWords(text, out) {
   let last = 0
-  for (const m of text.matchAll(re)) {
+  for (const m of text.matchAll(WORD_RE)) {
     if (m.index > last) out.push({ text: text.slice(last, m.index) })
-    const entry = entryByTerm.value.get(m[1].toLowerCase())
-    out.push({ text: m[0], entry })
+    out.push({ text: m[0], word: true })
     last = m.index + m[0].length
   }
   if (last < text.length) out.push({ text: text.slice(last) })
+}
+function segments(text) {
+  const out = []
+  let last = 0
+  if (termRegex.value) {
+    for (const m of text.matchAll(termRegex.value)) {
+      if (m.index > last) pushWords(text.slice(last, m.index), out)
+      out.push({ text: m[0], word: true, entry: entryByTerm.value.get(m[1].toLowerCase()) })
+      last = m.index + m[0].length
+    }
+  }
+  if (last < text.length) pushWords(text.slice(last), out)
   return out
 }
+// Computed once per passage (not on every re-render while tapping words)
+const paragraphSegments = computed(() => (passage.value?.paragraphs ?? []).map((p) => segments(p.en)))
 
 const { supported, speaking, speak, stop } = useSpeech()
-function tapTerm(entry) {
-  selected.value = entry.word
-  speak(entry.word)
-}
 function listenAll() {
   if (speaking.value) {
     stop()
@@ -71,20 +94,92 @@ function listenAll() {
   speak(passage.value.paragraphs.map((p) => p.en).join(' '))
 }
 
-// Add a key word to the word bank (same API as "Add word"): 'saving' | 'added' | 'exists' | 'error'
-const addState = reactive({})
-async function addToBank(g) {
-  addState[g.word] = 'saving'
-  try {
-    await wordsApi.create({ word: g.word, partOfSpeech: g.pos, phonetic: g.phonetic, meaning: g.meaning })
-    addState[g.word] = 'added'
-  } catch (e) {
-    addState[g.word] = e?.response?.status === 409 ? 'exists' : 'error'
+// Past forms of irregular verbs → base form (went → go), so their meanings can be found too
+const irregularBase = new Map()
+for (const v of irregularVerbs) {
+  for (const form of `${v.v2}/${v.v3}`.split('/')) {
+    if (form !== v.v1 && !irregularBase.has(form)) irregularBase.set(form, v.v1)
   }
+}
+
+// --- Word popup -------------------------------------------------------------------------------------------------
+const entryKey = (e) => `${e.word}|${e.partOfSpeech}|${e.meaning}`.toLowerCase()
+const fromGlossary = (g) => ({ word: g.word, partOfSpeech: g.pos, phonetic: g.phonetic, meaning: g.meaning, inPassage: true })
+
+// { key, text, base, glossary, status: 'loading' | 'done' | 'error', entries }
+const popup = ref(null)
+const lookupCache = new Map()
+function fetchEntries(word) {
+  if (!lookupCache.has(word)) {
+    lookupCache.set(word, libraryApi.lookup(word).catch((e) => {
+      lookupCache.delete(word)
+      throw e
+    }))
+  }
+  return lookupCache.get(word)
+}
+
+async function openWord(seg, key) {
+  speak(seg.entry?.word ?? seg.text)
+  selected.value = seg.entry?.word ?? null
+  const lower = seg.text.toLowerCase().replace(/’/g, "'")
+  const base = irregularBase.get(lower) ?? null
+  const state = reactive({
+    key,
+    text: seg.text,
+    base,
+    glossary: seg.entry ? fromGlossary(seg.entry) : null,
+    status: 'loading',
+    entries: [],
+  })
+  popup.value = state
+  try {
+    const lists = await Promise.all([base ? fetchEntries(base) : [], fetchEntries(lower)])
+    // Skip the entries already shown (the passage meaning, the same entry from both lookups)
+    const seen = new Set(state.glossary ? [entryKey(state.glossary)] : [])
+    state.entries = lists.flat().filter((e) => {
+      const k = entryKey(e)
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+    state.status = 'done'
+  } catch {
+    state.status = 'error'
+  }
+}
+const popupEntries = computed(() => (popup.value ? [...(popup.value.glossary ? [popup.value.glossary] : []), ...popup.value.entries] : []))
+function closePopup() {
+  popup.value = null
+}
+function onKeydown(e) {
+  if (e.key === 'Escape' && popup.value) closePopup()
+}
+onMounted(() => document.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+
+// Add a word to the review bank (same API as "Add word", so it is in "My vocabulary bank"):
+// 'saving' | 'added' | 'exists' | 'error', by entry
+const addState = reactive({})
+async function addToBank(e) {
+  const k = entryKey(e)
+  addState[k] = 'saving'
+  try {
+    await wordsApi.create({ word: e.word, partOfSpeech: e.partOfSpeech, phonetic: e.phonetic, meaning: e.meaning })
+    addState[k] = 'added'
+  } catch (err) {
+    addState[k] = err?.response?.status === 409 ? 'exists' : 'error'
+  }
+}
+const isDone = (e) => ['added', 'exists'].includes(addState[entryKey(e)])
+function addLabel(e) {
+  const s = addState[entryKey(e)]
+  return s === 'added' ? tr.added : s === 'exists' ? tr.exists : s === 'error' ? tr.addFailed : tr.addToBank
 }
 
 watch(() => route.params.slug, () => {
   selected.value = null
+  popup.value = null
   showVi.value = false
   stop()
 })
@@ -95,17 +190,6 @@ watch(() => route.params.slug, () => {
     v-if="passage"
     class="space-y-6"
   >
-    <RouterLink
-      :to="{ name: 'reading' }"
-      class="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700"
-    >
-      <AppIcon
-        name="chevronLeft"
-        class="h-4 w-4"
-      />
-      {{ tr.back }}
-    </RouterLink>
-
     <header class="rounded-3xl bg-gradient-to-br from-hero-start to-hero-end p-6 text-white sm:p-8">
       <span class="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{{ found.level }} · {{ tr.label }}</span>
       <h1 class="mt-3 text-2xl font-bold sm:text-3xl">
@@ -145,25 +229,37 @@ watch(() => route.params.slug, () => {
     <div class="grid gap-6 lg:grid-cols-3">
       <!-- Text -->
       <article class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6 lg:col-span-2">
+        <p class="flex items-center gap-2 text-sm text-ink-500">
+          <AppIcon
+            name="lightbulb"
+            class="h-4 w-4 shrink-0 text-primary-600"
+          />
+          {{ tr.tapHint }}
+        </p>
         <div
           v-for="(para, i) in passage.paragraphs"
           :key="i"
         >
-          <p class="text-lg leading-relaxed">
+          <p
+            class="text-lg leading-relaxed"
+            lang="en"
+          >
             <template
-              v-for="(seg, k) in segments(para.en)"
+              v-for="(seg, k) in paragraphSegments[i]"
               :key="k"
             >
+              <!-- v-text: no whitespace around the text, so punctuation sticks to the word -->
               <button
-                v-if="seg.entry"
+                v-if="seg.word"
                 type="button"
-                class="rounded font-medium text-primary-600 underline decoration-primary-600/40 decoration-2 underline-offset-4 transition hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
-                :class="selected === seg.entry.word ? 'bg-primary-50' : ''"
-                :title="seg.entry.meaning"
-                @click="tapTerm(seg.entry)"
+                class="rounded transition hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
+                :class="[
+                  seg.entry ? 'font-medium text-primary-600 underline decoration-primary-600/40 decoration-2 underline-offset-4' : '',
+                  popup?.key === `${i}-${k}` || (seg.entry && selected === seg.entry.word) ? 'bg-primary-50' : '',
+                ]"
+                @click="openWord(seg, `${i}-${k}`)"
                 v-text="seg.text"
               />
-              <!-- v-text: no whitespace around the text, so punctuation sticks to the word -->
               <span
                 v-else
                 v-text="seg.text"
@@ -211,17 +307,17 @@ watch(() => route.params.slug, () => {
             <button
               type="button"
               class="mt-1.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40 disabled:cursor-default"
-              :class="addState[g.word] === 'added' || addState[g.word] === 'exists'
+              :class="isDone(fromGlossary(g))
                 ? 'border-success/60 text-success'
-                : addState[g.word] === 'error' ? 'border-danger/60 text-danger' : 'border-primary-600/60 text-primary-600 hover:bg-primary-50'"
-              :disabled="addState[g.word] === 'saving' || addState[g.word] === 'added' || addState[g.word] === 'exists'"
-              @click="addToBank(g)"
+                : addState[entryKey(fromGlossary(g))] === 'error' ? 'border-danger/60 text-danger' : 'border-primary-600/60 text-primary-600 hover:bg-primary-50'"
+              :disabled="addState[entryKey(fromGlossary(g))] === 'saving' || isDone(fromGlossary(g))"
+              @click="addToBank(fromGlossary(g))"
             >
               <AppIcon
-                :name="addState[g.word] === 'added' || addState[g.word] === 'exists' ? 'check' : 'plus'"
+                :name="isDone(fromGlossary(g)) ? 'check' : 'plus'"
                 class="h-3.5 w-3.5"
               />
-              {{ addState[g.word] === 'added' ? tr.added : addState[g.word] === 'exists' ? tr.exists : addState[g.word] === 'error' ? tr.addFailed : tr.addToBank }}
+              {{ addLabel(fromGlossary(g)) }}
             </button>
           </li>
         </ul>
@@ -246,10 +342,20 @@ watch(() => route.params.slug, () => {
           {{ t.skills.retry }}
         </BaseButton>
       </div>
+      <SkillResult
+        class="mt-2"
+        :summary="byExercise[passage.slug]"
+      />
+      <AlertBox
+        v-if="saveError"
+        class="mt-3"
+        :message="t.skills.result.saveFailed(saveError)"
+      />
       <ChoiceQuiz
         ref="quiz"
         class="mt-4"
         :questions="passage.questions"
+        @complete="onQuizComplete"
       />
       <p
         v-if="quiz && quiz.answered === passage.questions.length"
@@ -258,6 +364,118 @@ watch(() => route.params.slug, () => {
         {{ tr.done(quiz.correct, passage.questions.length) }}
       </p>
     </section>
+
+    <!-- Popup of the tapped word: above the bottom navigation on mobile, bottom of the screen on desktop -->
+    <div
+      v-if="popup"
+      class="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-2xl border border-border bg-surface p-4 shadow-xl md:bottom-6"
+      role="dialog"
+      :aria-label="popup.text"
+    >
+      <div class="flex items-center gap-2">
+        <SpeakButton
+          :text="popup.text"
+          size="sm"
+        />
+        <p
+          class="min-w-0 flex-1 truncate text-xl font-bold"
+          lang="en"
+        >
+          {{ popup.text }}
+        </p>
+        <button
+          type="button"
+          class="flex h-9 w-9 items-center justify-center rounded-full text-ink-500 transition hover:bg-canvas hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
+          :aria-label="tr.closeLookup"
+          :title="tr.closeLookup"
+          @click="closePopup"
+        >
+          <AppIcon
+            name="close"
+            class="h-5 w-5"
+          />
+        </button>
+      </div>
+      <p
+        v-if="popup.base"
+        class="mt-1 text-xs text-ink-500"
+      >
+        {{ tr.formOf(popup.base) }}
+      </p>
+
+      <ul class="mt-2 max-h-[45vh] divide-y divide-border overflow-y-auto">
+        <li
+          v-for="e in popupEntries"
+          :key="entryKey(e)"
+          class="py-2.5"
+        >
+          <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span
+              class="font-semibold"
+              lang="en"
+            >{{ e.word }}</span>
+            <span class="text-xs italic text-ink-500">({{ e.partOfSpeech }})</span>
+            <span
+              v-if="e.phonetic"
+              class="font-mono text-xs text-ink-500"
+            >{{ e.phonetic }}</span>
+            <span
+              v-if="e.inPassage"
+              class="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-600"
+            >{{ tr.inPassage }}</span>
+            <span
+              v-else-if="e.level"
+              class="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink-500"
+            >{{ levelLabel(e.level) }}</span>
+          </p>
+          <p class="mt-1 text-sm">
+            {{ e.meaning }}
+          </p>
+          <p
+            v-if="e.note"
+            class="mt-0.5 text-xs text-ink-500"
+          >
+            {{ e.note }}
+          </p>
+          <button
+            v-if="e.phonetic"
+            type="button"
+            class="mt-1.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40 disabled:cursor-default"
+            :class="isDone(e)
+              ? 'border-success/60 text-success'
+              : addState[entryKey(e)] === 'error' ? 'border-danger/60 text-danger' : 'border-primary-600/60 text-primary-600 hover:bg-primary-50'"
+            :disabled="addState[entryKey(e)] === 'saving' || isDone(e)"
+            @click="addToBank(e)"
+          >
+            <AppIcon
+              :name="isDone(e) ? 'check' : 'plus'"
+              class="h-3.5 w-3.5"
+            />
+            {{ addLabel(e) }}
+          </button>
+        </li>
+      </ul>
+
+      <p
+        v-if="popup.status === 'loading'"
+        class="mt-2 text-sm text-ink-500"
+        aria-live="polite"
+      >
+        {{ tr.lookupLoading }}
+      </p>
+      <p
+        v-else-if="popup.status === 'error'"
+        class="mt-2 text-sm text-danger"
+      >
+        {{ tr.lookupFailed }}
+      </p>
+      <p
+        v-else-if="!popupEntries.length"
+        class="mt-2 text-sm text-ink-500"
+      >
+        {{ tr.lookupEmpty }}
+      </p>
+    </div>
   </div>
 
   <EmptyState

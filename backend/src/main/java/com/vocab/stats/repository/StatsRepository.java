@@ -22,6 +22,10 @@ public class StatsRepository {
     public record DailyCount(LocalDate date, String activityType, long count) {
     }
 
+    /** Skill exercises in one day: questions answered and exercise sets finished. */
+    public record DailySkill(LocalDate date, long questions, long exercises) {
+    }
+
     /** Word count per progress status. */
     public record StatusCount(String status, long count) {
     }
@@ -59,14 +63,35 @@ public class StatsRepository {
                 params(lang, userId, Timestamp.valueOf(from)));
     }
 
-    /** Days with activity, used to compute the streak. */
+    /** Skill exercises per day (SKILL_RESULT): questions answered and exercise sets finished. */
+    public List<DailySkill> skillByDay(Long userId, String lang, LocalDateTime from) {
+        return jdbc.query("""
+                SELECT TRUNC(R.CREATED_AT) AS DAY, SUM(R.TOTAL) AS QUESTIONS, COUNT(*) AS EXERCISES
+                FROM SKILL_RESULT R
+                WHERE R.USER_ID = ? AND R.CREATED_AT >= ?""" + skillLangFilter(lang) + """
+
+                GROUP BY TRUNC(R.CREATED_AT)
+                """,
+                (rs, i) -> new DailySkill(rs.getTimestamp("DAY").toLocalDateTime().toLocalDate(),
+                        rs.getLong("QUESTIONS"), rs.getLong("EXERCISES")),
+                params(lang, userId, Timestamp.valueOf(from)));
+    }
+
+    /** Days with activity (words or skill exercises), used to compute the streak. */
     public Set<LocalDate> studyDays(Long userId, String lang, LocalDateTime from) {
-        return new HashSet<>(jdbc.query("""
+        Set<LocalDate> days = new HashSet<>(jdbc.query("""
                 SELECT DISTINCT TRUNC(L.CREATED_AT) AS DAY
                 FROM STUDY_LOG L
                 WHERE L.USER_ID = ? AND L.CREATED_AT >= ?""" + langFilter("L", lang),
                 (rs, i) -> rs.getTimestamp("DAY").toLocalDateTime().toLocalDate(),
                 params(lang, userId, Timestamp.valueOf(from))));
+        skillByDay(userId, lang, from).forEach(d -> days.add(d.date()));
+        return days;
+    }
+
+    /** SKILL_RESULT has its own LANGUAGE_CODE column. */
+    private static String skillLangFilter(String lang) {
+        return lang == null ? "" : " AND R.LANGUAGE_CODE = ?";
     }
 
     public List<StatusCount> countByStatus(Long userId, String lang) {

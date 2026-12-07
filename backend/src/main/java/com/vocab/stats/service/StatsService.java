@@ -17,6 +17,7 @@ import com.vocab.stats.dto.ActivityDay;
 import com.vocab.stats.dto.DashboardResponse;
 import com.vocab.stats.repository.StatsRepository;
 import com.vocab.stats.repository.StatsRepository.DailyCount;
+import com.vocab.stats.repository.StatsRepository.DailySkill;
 import com.vocab.stats.repository.StatsRepository.StatusCount;
 import com.vocab.study.entity.ActivityType;
 import com.vocab.user.service.UserService;
@@ -107,16 +108,22 @@ public class StatsService {
 
     /** Every day in [from, to], including days without study. */
     private List<ActivityDay> daysBetween(Long userId, String lang, LocalDate from, LocalDate to) {
+        // [learned, reviewed, skill questions, skill exercises]
         Map<LocalDate, long[]> byDay = new HashMap<>();
         for (DailyCount c : statsRepository.countByDay(userId, lang, from.atStartOfDay())) {
-            long[] counts = byDay.computeIfAbsent(c.date(), d -> new long[2]);
+            long[] counts = byDay.computeIfAbsent(c.date(), d -> new long[4]);
             counts[ActivityType.LEARN.name().equals(c.activityType()) ? 0 : 1] += c.count();
+        }
+        for (DailySkill s : statsRepository.skillByDay(userId, lang, from.atStartOfDay())) {
+            long[] counts = byDay.computeIfAbsent(s.date(), d -> new long[4]);
+            counts[2] += s.questions();
+            counts[3] += s.exercises();
         }
 
         List<ActivityDay> result = new ArrayList<>();
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
-            long[] counts = byDay.getOrDefault(d, new long[2]);
-            result.add(new ActivityDay(d, counts[0], counts[1]));
+            long[] counts = byDay.getOrDefault(d, new long[4]);
+            result.add(new ActivityDay(d, counts[0], counts[1], counts[2], counts[3]));
         }
         return result;
     }

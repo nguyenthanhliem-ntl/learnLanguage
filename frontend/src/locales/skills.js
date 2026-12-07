@@ -16,6 +16,14 @@ export default {
   modelAnswer: 'Đáp án mẫu',
   yourAnswer: 'Bạn trả lời',
   explain: 'Giải thích',
+  // Saved results of an exercise set (SkillResult)
+  result: {
+    notDone: 'Chưa làm',
+    done: (attempts, correct, total) => `Đã làm${attempts > 1 ? ` ${attempts} lần` : ''} · cao nhất ${correct}/${total}`,
+    doneShort: (correct, total) => `Đã làm · ${correct}/${total}`,
+    retryAll: 'Làm lại cả bộ',
+    saveFailed: (msg) => `Chưa lưu được kết quả bài vừa làm: ${msg}`,
+  },
   listening: {
     label: 'Kỹ năng nghe',
     title: 'Luyện nghe',

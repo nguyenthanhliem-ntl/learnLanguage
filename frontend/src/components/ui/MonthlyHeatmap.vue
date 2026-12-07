@@ -117,14 +117,16 @@ const cells = computed(() => {
     const data = byDate[date]
     const learned = data?.learned ?? 0
     const reviewed = data?.reviewed ?? 0
+    // Skill exercises: each question counts like a review question (CLAUDE.md §5.5)
+    const skill = data?.skillQuestions ?? 0
     const future = !data && date > todayIso
     result.push({
       date,
       day,
       future,
-      level: levelOf(reviewed),
+      level: levelOf(reviewed + skill),
       today: date === todayIso,
-      label: future ? formatDay(date) : t.dashboard.monthly.cellLabel(formatDay(date), learned, reviewed),
+      label: future ? formatDay(date) : t.dashboard.monthly.cellLabel(formatDay(date), learned, reviewed, skill),
     })
   }
   return result
@@ -132,6 +134,8 @@ const cells = computed(() => {
 
 // New words learned in the month
 const learnedInMonth = computed(() => days.value.reduce((s, d) => s + d.learned, 0))
+// Skill exercise sets finished in the month
+const skillExercisesInMonth = computed(() => days.value.reduce((s, d) => s + (d.skillExercises ?? 0), 0))
 
 onMounted(load)
 </script>
@@ -148,7 +152,7 @@ onMounted(load)
           class="text-sm"
           :class="theme.sub"
         >
-          {{ t.dashboard.monthly.summary(learnedInMonth) }}
+          {{ t.dashboard.monthly.summary(learnedInMonth, skillExercisesInMonth) }}
         </p>
       </div>
 

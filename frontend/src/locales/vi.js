@@ -293,18 +293,19 @@ export default {
     },
     monthly: {
       title: 'Tần suất học theo tháng',
-      summary: (learned) => `Đã học ${learned} từ mới trong tháng`,
+      summary: (learned, skillExercises = 0) => `Đã học ${learned} từ mới`
+        + (skillExercises ? `, làm ${skillExercises} bài kỹ năng` : '') + ' trong tháng',
       monthName: (month, year) => `Tháng ${month}/${year}`,
       pick: 'Chọn tháng',
       prev: 'Tháng trước',
       next: 'Tháng sau',
-      cellLabel: (date, learned, reviewed) => learned + reviewed
-        ? `${date}: ${learned} từ mới, ${reviewed} câu ôn`
+      cellLabel: (date, learned, reviewed, skill = 0) => learned + reviewed + skill
+        ? `${date}: ${learned} từ mới, ${reviewed} câu ôn` + (skill ? `, ${skill} câu kỹ năng` : '')
         : `${date}: không học`,
-      // Legend for colour level i (0 = no review) based on the review-count thresholds
+      // Legend for colour level i (0 = nothing) based on the question-count thresholds (review + skill questions)
       levelRange: (i, levels) => i === 0
-        ? 'Không ôn câu nào'
-        : i === levels.length ? `Từ ${levels[i - 1]} câu ôn trở lên` : `${levels[i - 1]}–${levels[i] - 1} câu ôn`,
+        ? 'Không làm câu nào'
+        : i === levels.length ? `Từ ${levels[i - 1]} câu trở lên` : `${levels[i - 1]}–${levels[i] - 1} câu`,
       less: 'Ít',
       more: 'Nhiều',
     },

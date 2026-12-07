@@ -3,16 +3,19 @@ import { computed, reactive, ref, watch } from 'vue'
 import { minimalPairs, speakingLevels } from '@/data/english/skills/speaking'
 import { compareWords, wordKey } from '@/utils/wordDiff'
 import { useSpeechRecognition } from '@/composables/useSpeechRecognition'
+import { SPEAKING_PASS, useSkillResults } from '@/composables/useSkillResults'
 import AlertBox from '@/components/ui/AlertBox.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import SpeakButton from '@/components/ui/SpeakButton.vue'
 import LevelTabs from '@/components/skills/LevelTabs.vue'
 import SkillHeader from '@/components/skills/SkillHeader.vue'
+import SkillResult from '@/components/skills/SkillResult.vue'
 import WordCheck from '@/components/skills/WordCheck.vue'
 import t from '@/locales/vi'
 
 // Speaking (CLAUDE.md §5.9): read sample sentences aloud, the browser's speech recognition checks them word by word;
-// plus minimal pairs (ship / sheep...). Static content, nothing saved.
+// plus minimal pairs (ship / sheep...). Static content; the score of each finished set (the sentences of a level,
+// all the minimal pairs) is saved (useSkillResults). A sentence counts as correct from SPEAKING_PASS % of its words.
 const ts = t.skills.speaking
 const codes = speakingLevels.map((l) => l.code)
 const level = ref(codes[0])
@@ -63,6 +66,35 @@ function recordPairWord(pi, wi) {
 }
 
 const isActive = (key) => listening.value && active.value === key
+
+// ---- Saved results
+const { byExercise, saveError, track } = useSkillResults('SPEAKING')
+const sentencesKey = computed(() => `sentences-${level.value.toLowerCase()}`)
+const PAIRS_KEY = 'pairs'
+const sentenceKeys = computed(() => data.value.sentences.map((_, i) => `s-${level.value}-${i}`))
+const pairKeys = minimalPairs.flatMap((p, pi) => p.pair.map((_, wi) => `p-${pi}-${wi}`))
+const sentencesComplete = computed(() => sentenceKeys.value.every((k) => results[k]))
+const pairsComplete = computed(() => pairKeys.every((k) => results[k]))
+const sentencesAttempt = track({
+  exercise: () => sentencesKey.value,
+  level: () => level.value,
+  complete: () => sentencesComplete.value,
+  keepOnSwitch: true, // results are kept per level
+  score: () => ({
+    correct: sentenceKeys.value.filter((k) => results[k].result.score >= SPEAKING_PASS).length,
+    total: sentenceKeys.value.length,
+  }),
+})
+const pairsAttempt = track({
+  exercise: () => PAIRS_KEY,
+  level: () => null,
+  complete: () => pairsComplete.value,
+  score: () => ({ correct: pairKeys.filter((k) => results[k].ok).length, total: pairKeys.length }),
+})
+function clearResults(keys, attempt) {
+  keys.forEach((k) => delete results[k])
+  attempt.reset()
+}
 </script>
 
 <template>
@@ -80,6 +112,10 @@ const isActive = (key) => listening.value && active.value === key
       v-else-if="errorText"
       :message="errorText"
     />
+    <AlertBox
+      v-if="saveError"
+      :message="t.skills.result.saveFailed(saveError)"
+    />
 
     <LevelTabs
       v-model="level"
@@ -91,6 +127,12 @@ const isActive = (key) => listening.value && active.value === key
       <h2 class="text-lg font-bold">
         {{ ts.sentencesTitle }}
       </h2>
+      <SkillResult
+        class="mt-2"
+        :summary="byExercise[sentencesKey]"
+        :show-retry="sentencesComplete"
+        @retry="clearResults(sentenceKeys, sentencesAttempt)"
+      />
       <p class="mt-2 flex items-start gap-2 rounded-xl bg-primary-50 px-3 py-2 text-sm text-primary-600">
         <AppIcon
           name="lightbulb"
@@ -153,6 +195,12 @@ const isActive = (key) => listening.value && active.value === key
       <h2 class="text-lg font-bold">
         {{ ts.pairsTitle }}
       </h2>
+      <SkillResult
+        class="mt-2"
+        :summary="byExercise[PAIRS_KEY]"
+        :show-retry="pairsComplete"
+        @retry="clearResults(pairKeys, pairsAttempt)"
+      />
       <p class="mt-1 text-sm text-ink-500">
         {{ ts.pairsDesc }}
       </p>

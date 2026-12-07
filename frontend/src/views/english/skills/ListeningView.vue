@@ -3,21 +3,29 @@ import { computed, reactive, ref, watch } from 'vue'
 import { listeningLevels } from '@/data/english/skills/listening'
 import { compareWords } from '@/utils/wordDiff'
 import { useSpeech } from '@/composables/useSpeech'
+import { useSkillResults } from '@/composables/useSkillResults'
+import AlertBox from '@/components/ui/AlertBox.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import SpeakButton from '@/components/ui/SpeakButton.vue'
 import ChoiceQuiz from '@/components/skills/ChoiceQuiz.vue'
 import LevelTabs from '@/components/skills/LevelTabs.vue'
 import SkillHeader from '@/components/skills/SkillHeader.vue'
+import SkillResult from '@/components/skills/SkillResult.vue'
 import WordCheck from '@/components/skills/WordCheck.vue'
 import t from '@/locales/vi'
 
 // Listening (CLAUDE.md §5.9): dictation (listen, type the sentence, checked word by word) and short dialogues
-// with comprehension questions. Static content, graded in the browser, nothing saved.
+// with comprehension questions. Static content graded in the browser; the score of each finished set (the
+// dictation of a level, each dialogue) is saved (useSkillResults).
 const tl = t.skills.listening
 const codes = listeningLevels.map((l) => l.code)
 const level = ref(codes[0])
 const data = computed(() => listeningLevels.find((l) => l.code === level.value))
+
+const { byExercise, saveError, save, track } = useSkillResults('LISTENING')
+const dictationKey = computed(() => `dictation-${level.value.toLowerCase()}`)
+const dialogueKey = (i) => `dialogue-${level.value.toLowerCase()}-${i + 1}`
 
 // Dictation state of the current level: { value, result }
 const dictation = reactive([])
@@ -44,6 +52,25 @@ function retry(i) {
 }
 const done = computed(() => dictation.filter((s) => s.result).length)
 
+// A sentence is correct when every word matches (case and punctuation ignored)
+const dictationComplete = computed(() => dictation.length > 0 && done.value === dictation.length)
+const dictationAttempt = track({
+  exercise: () => dictationKey.value,
+  level: () => level.value,
+  complete: () => dictationComplete.value,
+  score: () => ({ correct: dictation.filter((s) => s.result?.score === 100).length, total: dictation.length }),
+})
+function retryDictation() {
+  resetDictation()
+  dictationAttempt.reset()
+}
+
+const dialogueQuiz = ref([])
+const dialogueComplete = (i) => dialogueQuiz.value[i]?.answered === data.value.dialogues[i].questions.length
+function onDialogueComplete(i, score) {
+  save({ level: level.value, exercise: dialogueKey(i), ...score })
+}
+
 // Dialogues are read as one text, line after line
 const { supported, speaking, speak, stop } = useSpeech()
 const playing = ref(null) // index of the dialogue being read
@@ -69,6 +96,10 @@ function playDialogue(i) {
       v-model="level"
       :levels="codes"
     />
+    <AlertBox
+      v-if="saveError"
+      :message="t.skills.result.saveFailed(saveError)"
+    />
 
     <!-- Dictation -->
     <section class="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
@@ -78,6 +109,12 @@ function playDialogue(i) {
         </h2>
         <span class="text-sm text-ink-500">{{ t.skills.progress(done, dictation.length) }}</span>
       </div>
+      <SkillResult
+        class="mt-2"
+        :summary="byExercise[dictationKey]"
+        :show-retry="dictationComplete"
+        @retry="retryDictation"
+      />
       <p class="mt-1 text-sm text-ink-500">
         {{ tl.dictationDesc }}
       </p>
@@ -199,9 +236,17 @@ function playDialogue(i) {
               {{ d.vi }}
             </p>
           </div>
+          <SkillResult
+            class="mt-3"
+            :summary="byExercise[dialogueKey(i)]"
+            :show-retry="dialogueComplete(i)"
+            @retry="dialogueQuiz[i].reset()"
+          />
           <ChoiceQuiz
+            :ref="(el) => { dialogueQuiz[i] = el }"
             class="mt-4"
             :questions="d.questions"
+            @complete="onDialogueComplete(i, $event)"
           />
         </article>
       </div>
