@@ -8,6 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * USERS.TOKEN_VERSION per user, cached for a short time so the JWT filter does not query the database on every request.
@@ -48,6 +50,23 @@ public class TokenVersionCache {
 
     public void evict(Long userId) {
         cache.remove(userId);
+    }
+
+    /**
+     * Evicts once the current transaction commits (at once when there is none): evicting earlier would let a
+     * concurrent request cache the old version again.
+     */
+    public void evictAfterCommit(Long userId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            evict(userId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                evict(userId);
+            }
+        });
     }
 
     private Integer load(Long userId) {

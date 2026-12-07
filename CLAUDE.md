@@ -115,7 +115,10 @@ docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build  
 - Đăng ký, đăng nhập, đăng xuất bằng username + password. Đăng nhập / đăng ký thành công thì hiện thông báo khoảng 1,2 giây rồi mới chuyển trang.
 - Backend luôn lấy `userId` từ JWT, **không bao giờ** nhận `userId` từ client.
 - JWT lưu trong `sessionStorage` (`stores/tokenStorage.js`): **đóng tab / trình duyệt là đăng xuất**, tải lại trang vẫn giữ đăng nhập; mở tab mới phải đăng nhập lại. Token hết hạn sau 24 giờ.
-- Trang **Tài khoản** (`/account`): thông tin tài khoản, đổi mật khẩu (nhập mật khẩu hiện tại + mật khẩu mới), số từ mới mỗi ngày (10 / 20 / 30 / 50).
+- Trang **Tài khoản** (`/account`): thông tin tài khoản, đổi mật khẩu (nhập mật khẩu hiện tại + mật khẩu mới), số từ mới mỗi ngày (10 / 20 / 30 / 50), **Mã khôi phục**, **Vùng nguy hiểm** (xóa tài khoản).
+- **Mã khôi phục** (thay cho email, `USERS.RECOVERY_CODE_HASH` V14, `auth/service/RecoveryCodes`): 16 ký tự ngẫu nhiên (80 bit, bỏ ký tự dễ nhầm I O 0 1), hiện dạng `XXXX-XXXX-XXXX-XXXX`; DB chỉ lưu hash BCrypt của mã đã chuẩn hóa (chữ hoa, bỏ gạch / khoảng trắng). Mã chỉ hiện **một lần** (`components/ui/RecoveryCodeCard`: Sao chép, Tải file .txt, ô "Tôi đã lưu mã…" phải tick mới đi tiếp): khi **đăng ký** (trang Đăng ký hiện mã thay vì tự chuyển trang), khi **đặt lại mật khẩu**, và khi bấm **Tạo mã mới** ở trang Tài khoản (nhập mật khẩu hiện tại; mã cũ hết hiệu lực). Tài khoản tạo trước V14 chưa có mã: trang Tài khoản cảnh báo và có nút "Tạo mã khôi phục".
+- **Quên mật khẩu** (`/forgot-password`, link "Quên mật khẩu?" ở trang Đăng nhập): tên đăng nhập + mã khôi phục + mật khẩu mới → đổi mật khẩu, tăng `TOKEN_VERSION` (mọi thiết bị bị đăng xuất), **thay mã mới** (mã vừa dùng hết hiệu lực), đăng nhập luôn và hiện mã mới. Sai tên / sai mã / tài khoản chưa có mã đều trả cùng một lỗi 400 `INVALID_RECOVERY` sau cùng một lượt BCrypt (không lộ tài khoản); nằm dưới `/api/auth/` nên bị Nginx giới hạn 10 lần/phút/IP.
+- **Xóa tài khoản** (Vùng nguy hiểm): hộp thoại nhập mật khẩu hiện tại + gõ lại tên đăng nhập (nút "Xóa vĩnh viễn" chỉ bật khi tên khớp, không phân biệt hoa/thường). Xóa ngay, vĩnh viễn: `DELETE FROM USERS`, mọi bảng con xóa theo `ON DELETE CASCADE` (WORDS, USER_WORD_PROGRESS, STUDY_LOG, USER_LANGUAGE_SETTINGS, SKILL_RESULT); token mọi thiết bị hết hiệu lực (user không còn). Xong thì báo khoảng 1,2 giây rồi về trang chủ (landing).
 - Giao diện **Sáng / Tối**, chọn trong menu người dùng, lưu trong trình duyệt (`localStorage`).
 
 ### 5.2. Thêm từ vào kho
@@ -234,7 +237,8 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 ## 6. Database
 
 ```
-USERS               id, username (unique), password_hash, daily_goal, created_at, token_version (V11)
+USERS               id, username (unique), password_hash, daily_goal, created_at, token_version (V11),
+                    recovery_code_hash (V14, null = chưa có mã khôi phục)
 WORDS               id, user_id, word, part_of_speech, phonetic, meaning, created_at, updated_at
 USER_WORD_PROGRESS  id, user_id, word_id, status (NEW/LEARNING/REVIEW/MASTERED),
                     ease_factor, interval_days, repetitions, next_review_date,
@@ -255,8 +259,11 @@ SKILL_RESULT        id, user_id, language_code, skill (LISTENING/SPEAKING/READIN
 ## 7. API (tiền tố `/api`)
 
 ```
-POST   /auth/register | /auth/login
+POST   /auth/register | /auth/login  # register trả thêm recoveryCode (chỉ lần này)
+POST   /auth/reset-password {username, recoveryCode, newPassword} → {token, user, recoveryCode mới}   # sai = 400 INVALID_RECOVERY
 GET    /users/me                    PUT /users/me/settings      PUT /users/me/password {currentPassword, newPassword} → {token, user}
+POST   /users/me/recovery-code {currentPassword} → {recoveryCode}   DELETE /users/me {currentPassword, username} → 204
+       # user: {id, username, dailyGoal, createdAt, hasRecoveryCode}
 GET    /words?q=&page=&size=        POST /words      PUT /words/{id}   DELETE /words/{id}
 GET    /words/check?word=&partOfSpeech=&phonetic=&meaning=&excludeId=   # kiểm tra trùng khi nhập tay
 POST   /words/import                # multipart file
@@ -358,7 +365,7 @@ Không làm section bảng giá và không dùng testimonial giả. Nếu cần 
 - JWT có claim `ver` = `USERS.TOKEN_VERSION` (V11); `JwtAuthFilter` bỏ token có `ver` cũ (cache 30 giây ở `TokenVersionCache`). Đổi mật khẩu tăng version (thiết bị khác bị đăng xuất) và trả token mới cho phiên hiện tại.
 - **Quyết định thiết kế**: kết quả đúng/sai và mức nhớ do client gửi lên (`POST /study/review/{id}/answer {grade}`) và câu hỏi chứa sẵn đáp án. Chấp nhận được vì đây là app học cá nhân, gian lận chỉ hại chính người học; đổi sang chấm ở server chỉ cần khi có bảng xếp hạng / thi đua giữa người dùng.
 - Thêm từ bằng tay và import Excel **chỉ cho tiếng Anh** (`WordService.ensureManualEntrySupported`, `?lang=ko` → 400 `MANUAL_ENTRY_NOT_SUPPORTED`); từ tiếng Hàn chỉ đến từ các cấp TOPIK.
-- Viết test cho `Sm2Calculator`, `WordService` (kiểm tra trùng), `ExcelImportService`, `ReviewQuestionBuilder` (đáp án nhiễu của trắc nghiệm), `StreakCalculator`, `Passwords` / `@MaxUtf8Bytes`, `TokenVersionCache`, `WordForms` (tra nghĩa bỏ đuôi) và `SkillResultService.validate`.
+- Viết test cho `Sm2Calculator`, `WordService` (kiểm tra trùng), `ExcelImportService`, `ReviewQuestionBuilder` (đáp án nhiễu của trắc nghiệm), `StreakCalculator`, `Passwords` / `@MaxUtf8Bytes`, `TokenVersionCache`, `WordForms` (tra nghĩa bỏ đuôi), `SkillResultService.validate`, `RecoveryCodes` + đặt lại mật khẩu (`AuthServiceRecoveryTest`) và tạo mã mới / xóa tài khoản (`UserServiceAccountTest`).
 
 **Frontend**
 - Chỉ dùng `<script setup>` và Composition API. Component đặt tên PascalCase.

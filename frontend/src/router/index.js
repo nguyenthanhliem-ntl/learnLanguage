@@ -27,6 +27,12 @@ const routes = [
     children: [{ path: '', name: 'register', component: () => import('@/views/auth/RegisterView.vue') }],
   },
   {
+    path: '/forgot-password',
+    component: PublicLayout,
+    meta: { guestOnly: true },
+    children: [{ path: '', name: 'forgotPassword', component: () => import('@/views/auth/ForgotPasswordView.vue') }],
+  },
+  {
     path: '/',
     component: AppLayout,
     meta: { requiresAuth: true },

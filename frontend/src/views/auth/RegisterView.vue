@@ -6,8 +6,8 @@ import { getErrorDetails, getErrorMessage } from '@/api/errors'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import AlertBox from '@/components/ui/AlertBox.vue'
+import RecoveryCodeCard from '@/components/ui/RecoveryCodeCard.vue'
 import t from '@/locales/vi'
-import { delay, SUCCESS_REDIRECT_DELAY } from '@/utils/delay'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -16,6 +16,9 @@ const form = reactive({ username: '', password: '', confirm: '' })
 const loading = ref(false)
 const error = ref(null)
 const success = ref(false)
+// After sign-up the recovery code is shown once; the user confirms it is saved before going on
+const recoveryCode = ref('')
+const codeSaved = ref(false)
 
 const mismatch = computed(() => form.confirm.length > 0 && form.confirm !== form.password)
 const canSubmit = computed(() => form.username && form.password && form.confirm && !mismatch.value)
@@ -25,15 +28,17 @@ async function submit() {
   loading.value = true
   error.value = null
   try {
-    await auth.register({ username: form.username, password: form.password })
+    recoveryCode.value = await auth.register({ username: form.username, password: form.password })
     success.value = true
-    await delay(SUCCESS_REDIRECT_DELAY)
-    await router.replace({ name: 'dashboard' })
   } catch (e) {
     error.value = { message: getErrorMessage(e), details: getErrorDetails(e) }
   } finally {
     loading.value = false
   }
+}
+
+function goOn() {
+  router.replace({ name: 'dashboard' })
 }
 </script>
 
@@ -46,18 +51,37 @@ async function submit() {
       {{ t.auth.registerSubtitle }}
     </p>
 
+    <div
+      v-if="success"
+      class="mt-8 space-y-5"
+    >
+      <AlertBox
+        variant="success"
+        :message="t.auth.registerSaveCode"
+      />
+      <RecoveryCodeCard
+        v-model:confirmed="codeSaved"
+        :code="recoveryCode"
+        :username="auth.user?.username"
+      />
+      <BaseButton
+        size="lg"
+        block
+        :disabled="!codeSaved"
+        @click="goOn"
+      >
+        {{ t.recovery.continue }}
+      </BaseButton>
+    </div>
+
     <form
+      v-else
       class="mt-8 space-y-5"
       novalidate
       @submit.prevent="submit"
     >
       <AlertBox
-        v-if="success"
-        variant="success"
-        :message="t.auth.registerSuccess"
-      />
-      <AlertBox
-        v-else-if="error"
+        v-if="error"
         :message="error.message"
         :details="error.details"
       />
@@ -90,13 +114,16 @@ async function submit() {
         size="lg"
         block
         :loading="loading"
-        :disabled="!canSubmit || success"
+        :disabled="!canSubmit"
       >
         {{ t.auth.registerButton }}
       </BaseButton>
     </form>
 
-    <p class="mt-6 text-center text-sm text-ink-500">
+    <p
+      v-if="!success"
+      class="mt-6 text-center text-sm text-ink-500"
+    >
       {{ t.auth.hasAccount }}
       <RouterLink
         :to="{ name: 'login' }"

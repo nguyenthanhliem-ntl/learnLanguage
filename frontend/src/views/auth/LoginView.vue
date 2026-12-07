@@ -71,13 +71,23 @@ async function submit() {
         autocomplete="username"
         required
       />
-      <BaseInput
-        v-model="form.password"
-        type="password"
-        :label="t.auth.password"
-        autocomplete="current-password"
-        required
-      />
+      <div>
+        <BaseInput
+          v-model="form.password"
+          type="password"
+          :label="t.auth.password"
+          autocomplete="current-password"
+          required
+        />
+        <div class="mt-2 text-right">
+          <RouterLink
+            :to="{ name: 'forgotPassword' }"
+            class="rounded text-sm font-medium text-primary-600 hover:text-primary-700"
+          >
+            {{ t.auth.forgotLink }}
+          </RouterLink>
+        </div>
+      </div>
       <BaseButton
         type="submit"
         size="lg"

@@ -22,8 +22,30 @@ export const useAuthStore = defineStore('auth', () => {
     applyAuth(await authApi.login(credentials))
   }
 
+  // Returns the recovery code, shown once
   async function register(payload) {
-    applyAuth(await authApi.register(payload))
+    const response = await authApi.register(payload)
+    applyAuth(response)
+    return response.recoveryCode
+  }
+
+  // Forgot password: signs in with the new password and returns the new recovery code
+  async function resetPassword(payload) {
+    const response = await authApi.resetPassword(payload)
+    applyAuth(response)
+    return response.recoveryCode
+  }
+
+  async function regenerateRecoveryCode(currentPassword) {
+    const { recoveryCode } = await usersApi.regenerateRecoveryCode({ currentPassword })
+    if (user.value) user.value = { ...user.value, hasRecoveryCode: true }
+    return recoveryCode
+  }
+
+  // Deletes the account for good, then signs out locally
+  async function deleteAccount(payload) {
+    await usersApi.deleteAccount(payload)
+    logout()
   }
 
   async function fetchMe() {
@@ -49,5 +71,18 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
   }
 
-  return { token, user, isAuthenticated, login, register, fetchMe, updateSettings, changePassword, logout }
+  return {
+    token,
+    user,
+    isAuthenticated,
+    login,
+    register,
+    resetPassword,
+    fetchMe,
+    updateSettings,
+    changePassword,
+    regenerateRecoveryCode,
+    deleteAccount,
+    logout,
+  }
 })

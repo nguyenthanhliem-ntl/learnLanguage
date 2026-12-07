@@ -34,6 +34,10 @@ public class User {
     @Column(name = "TOKEN_VERSION", nullable = false)
     private int tokenVersion;
 
+    /** BCrypt hash of the account recovery code (V14); null until one is generated. */
+    @Column(name = "RECOVERY_CODE_HASH", length = 100)
+    private String recoveryCodeHash;
+
     protected User() {
     }
 
@@ -67,6 +71,14 @@ public class User {
     /** Every token issued before stops working (the filter compares its "ver" with this value). */
     public void revokeTokens() {
         tokenVersion++;
+    }
+
+    public String getRecoveryCodeHash() {
+        return recoveryCodeHash;
+    }
+
+    public void setRecoveryCodeHash(String recoveryCodeHash) {
+        this.recoveryCodeHash = recoveryCodeHash;
     }
 
     public Integer getDailyGoal() {

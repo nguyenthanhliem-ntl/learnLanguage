@@ -1,16 +1,21 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { getErrorDetails, getErrorMessage } from '@/api/errors'
 import AlertBox from '@/components/ui/AlertBox.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
+import BaseModal from '@/components/ui/BaseModal.vue'
+import RecoveryCodeCard from '@/components/ui/RecoveryCodeCard.vue'
 import t from '@/locales/vi'
+import { delay, SUCCESS_REDIRECT_DELAY } from '@/utils/delay'
 
 const GOALS = [10, 20, 30, 50]
 
 const auth = useAuthStore()
+const router = useRouter()
 
 const memberSince = computed(() => {
   if (!auth.user?.createdAt) return ''
@@ -67,6 +72,70 @@ async function changePassword() {
     pwStatus.value = { variant: 'danger', message: getErrorMessage(e), details: getErrorDetails(e) }
   } finally {
     savingPw.value = false
+  }
+}
+
+// ---- Recovery code (asks for the password, then shows the new code once) ----
+const recovery = reactive({ open: false, password: '', code: '', saved: false, loading: false, error: null })
+
+function openRecovery() {
+  Object.assign(recovery, { open: true, password: '', code: '', saved: false, loading: false, error: null })
+}
+
+function closeRecovery() {
+  // Once a code is shown, it can only be closed after confirming it was saved
+  if (recovery.loading || (recovery.code && !recovery.saved)) return
+  recovery.open = false
+  recovery.password = ''
+  recovery.code = ''
+}
+
+async function createRecoveryCode() {
+  if (!recovery.password || recovery.loading) return
+  recovery.loading = true
+  recovery.error = null
+  try {
+    recovery.code = await auth.regenerateRecoveryCode(recovery.password)
+    recovery.password = ''
+  } catch (e) {
+    recovery.error = getErrorMessage(e)
+  } finally {
+    recovery.loading = false
+  }
+}
+
+// ---- Delete account ----
+const removal = reactive({ open: false, password: '', username: '', loading: false, error: null, done: false })
+
+const usernameMatches = computed(() =>
+  removal.username.trim().toLowerCase() === (auth.user?.username ?? '').toLowerCase(),
+)
+const canDelete = computed(() => removal.password && usernameMatches.value && !removal.loading && !removal.done)
+
+function openDelete() {
+  Object.assign(removal, { open: true, password: '', username: '', loading: false, error: null, done: false })
+}
+
+function closeDelete() {
+  if (removal.loading || removal.done) return
+  removal.open = false
+  removal.password = ''
+}
+
+async function deleteAccount() {
+  if (!canDelete.value) return
+  removal.loading = true
+  removal.error = null
+  try {
+    // Signs out locally as well; show the message briefly, then go to the landing page
+    await auth.deleteAccount({ currentPassword: removal.password, username: removal.username })
+    removal.done = true
+    removal.loading = false
+    await delay(SUCCESS_REDIRECT_DELAY)
+    await router.replace({ name: 'landing' })
+  } catch (e) {
+    removal.error = getErrorMessage(e)
+    removal.loading = false
   }
 }
 </script>
@@ -221,5 +290,171 @@ async function changePassword() {
         />
       </div>
     </section>
+
+    <!-- Recovery code -->
+    <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+      <h2 class="font-semibold">
+        {{ t.account.recoveryTitle }}
+      </h2>
+      <p
+        v-if="auth.user?.hasRecoveryCode"
+        class="mt-1 text-sm text-ink-500"
+      >
+        {{ t.account.recoveryHas }}
+      </p>
+      <AlertBox
+        v-else
+        class="mt-3"
+        :message="t.account.recoveryMissing"
+      />
+      <BaseButton
+        class="mt-4"
+        :variant="auth.user?.hasRecoveryCode ? 'outline' : 'primary'"
+        @click="openRecovery"
+      >
+        {{ auth.user?.hasRecoveryCode ? t.account.recoveryRegenerate : t.account.recoveryCreate }}
+      </BaseButton>
+    </section>
+
+    <!-- Danger zone -->
+    <section class="rounded-2xl border border-danger/40 bg-surface p-5 shadow-sm sm:p-6">
+      <h2 class="font-semibold text-danger">
+        {{ t.account.dangerTitle }}
+      </h2>
+      <div class="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-sm text-ink-500">
+          {{ t.account.deleteDesc }}
+        </p>
+        <BaseButton
+          variant="danger"
+          class="shrink-0"
+          @click="openDelete"
+        >
+          <AppIcon
+            name="trash"
+            class="h-4 w-4"
+          />
+          {{ t.account.deleteButton }}
+        </BaseButton>
+      </div>
+    </section>
+
+    <BaseModal
+      :open="recovery.open"
+      :title="t.account.recoveryTitle"
+      :persistent="recovery.loading || Boolean(recovery.code && !recovery.saved)"
+      @close="closeRecovery"
+    >
+      <div
+        v-if="recovery.code"
+        class="space-y-4"
+      >
+        <RecoveryCodeCard
+          v-model:confirmed="recovery.saved"
+          :code="recovery.code"
+          :username="auth.user?.username"
+        />
+        <BaseButton
+          block
+          :disabled="!recovery.saved"
+          @click="closeRecovery"
+        >
+          {{ t.account.recoveryDone }}
+        </BaseButton>
+      </div>
+      <form
+        v-else
+        class="space-y-4"
+        novalidate
+        @submit.prevent="createRecoveryCode"
+      >
+        <p class="text-sm text-ink-500">
+          {{ t.account.recoveryPasswordHint }}
+        </p>
+        <AlertBox
+          v-if="recovery.error"
+          :message="recovery.error"
+        />
+        <BaseInput
+          v-model="recovery.password"
+          type="password"
+          :label="t.account.currentPassword"
+          autocomplete="current-password"
+          required
+        />
+        <div class="flex justify-end gap-3">
+          <BaseButton
+            variant="ghost"
+            :disabled="recovery.loading"
+            @click="closeRecovery"
+          >
+            {{ t.common.cancel }}
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="recovery.loading"
+            :disabled="!recovery.password"
+          >
+            {{ auth.user?.hasRecoveryCode ? t.account.recoveryRegenerate : t.account.recoveryCreate }}
+          </BaseButton>
+        </div>
+      </form>
+    </BaseModal>
+
+    <BaseModal
+      :open="removal.open"
+      :title="t.account.deleteTitle"
+      :persistent="removal.loading || removal.done"
+      @close="closeDelete"
+    >
+      <AlertBox
+        v-if="removal.done"
+        variant="success"
+        :message="t.account.deleteSuccess"
+      />
+      <form
+        v-else
+        class="space-y-4"
+        novalidate
+        @submit.prevent="deleteAccount"
+      >
+        <AlertBox :message="t.account.deleteWarning" />
+        <AlertBox
+          v-if="removal.error"
+          :message="removal.error"
+        />
+        <BaseInput
+          v-model="removal.password"
+          type="password"
+          :label="t.account.currentPassword"
+          autocomplete="current-password"
+          required
+        />
+        <BaseInput
+          v-model="removal.username"
+          :label="t.account.deleteTypeUsername(auth.user?.username ?? '')"
+          :placeholder="auth.user?.username"
+          autocomplete="off"
+          required
+        />
+        <div class="flex justify-end gap-3">
+          <BaseButton
+            variant="ghost"
+            :disabled="removal.loading"
+            @click="closeDelete"
+          >
+            {{ t.common.cancel }}
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            variant="danger"
+            :loading="removal.loading"
+            :disabled="!canDelete"
+          >
+            {{ t.account.deleteConfirm }}
+          </BaseButton>
+        </div>
+      </form>
+    </BaseModal>
   </div>
 </template>

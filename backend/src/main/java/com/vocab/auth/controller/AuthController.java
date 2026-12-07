@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.vocab.auth.dto.AuthResponse;
 import com.vocab.auth.dto.LoginRequest;
 import com.vocab.auth.dto.RegisterRequest;
+import com.vocab.auth.dto.ResetPasswordRequest;
 import com.vocab.auth.service.AuthService;
 
 import jakarta.validation.Valid;
@@ -33,5 +34,11 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    /** Forgot password: username + recovery code → new password, new recovery code and a token. */
+    @PostMapping("/reset-password")
+    public AuthResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return authService.resetPassword(request);
     }
 }
