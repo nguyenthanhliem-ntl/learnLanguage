@@ -13,6 +13,7 @@ import com.vocab.common.ApiException;
 import com.vocab.common.AppClock;
 import com.vocab.library.Language;
 import com.vocab.library.repository.LibraryRepository;
+import com.vocab.study.Grade;
 import com.vocab.study.Sm2Calculator;
 import com.vocab.study.dto.NewWordsResponse;
 import com.vocab.study.dto.RememberResponse;
@@ -126,7 +127,7 @@ public class LearnService {
 
         if (progress.getStatus() == ProgressStatus.NEW) {
             LocalDate today = clock.today();
-            progress.apply(sm2.next(progress.sm2State(), true), true, today, clock.now());
+            progress.apply(sm2.next(progress.sm2State(), Grade.GOOD), true, today, clock.now());
             progressRepository.saveAndFlush(progress); // flush here so a duplicate insert fails inside the transaction
             studyLogRepository.save(new StudyLog(userId, wordId, ActivityType.LEARN, null, clock.now()));
         }

@@ -6,6 +6,7 @@ import { useSpeech } from '@/composables/useSpeech'
 import { arrangeWithGap, placeWithin, REPEAT_GAP } from '@/utils/spacing'
 import AlertBox from '@/components/ui/AlertBox.vue'
 import ChoiceQuestion from '@/components/study/ChoiceQuestion.vue'
+import GradeButtons from '@/components/study/GradeButtons.vue'
 import TypeQuestion from '@/components/study/TypeQuestion.vue'
 import t from '@/locales/vi'
 
@@ -13,7 +14,9 @@ import t from '@/locales/vi'
  * One review round: one question at a time, only the first answer of each question counts.
  * The "Continue →" button pinned on the right: before answering it skips (no score, no schedule change;
  * a skipped word is asked again once at least 5 questions later if the round is long enough), after answering it goes to the next question.
- * Correct answer: highlighted green, the word is read aloud, its details are shown, and it moves on after 1.5 seconds.
+ * Correct answer: highlighted green, the word is read aloud, its details are shown, and the user rates it
+ * Hard / Good / Easy (GradeButtons, keys 1–3); without a choice it counts as Good after 1.5 seconds (Enter / Continue
+ * = Good right away). The answer is saved with its grade once rated. A wrong first answer is saved as AGAIN at once.
  * Wrong answer: only highlighted red (the answer is not revealed), waits for Continue / Enter. Choice questions can be picked again;
  * a later correct pick also moves on automatically, but the score still uses the first pick.
  * At the end, emits 'finished' with a list of { word, correct, skipped }.
@@ -45,12 +48,21 @@ function cancelAutoNext() {
   clearTimeout(autoTimer)
   autoNext.value = false
 }
-onBeforeUnmount(cancelAutoNext)
 
 const current = computed(() => queue.value[index.value])
 const isLast = computed(() => index.value === queue.value.length - 1)
 
 emit('shown', current.value.word.id)
+
+// Correct first answer waiting for its grade (Hard / Good / Easy), not saved yet
+const grading = ref(false)
+const saveAnswer = (q, grade) => studyApi.answer(q.word.id, { answer: q.answer, grade })
+
+onBeforeUnmount(() => {
+  cancelAutoNext()
+  // Leaving ("End" or the menu) before rating: keep the answer as Good
+  if (grading.value) saveAnswer(current.value, 'GOOD').catch(() => {})
+})
 
 async function onAnswered({ correct, answer }) {
   const q = current.value
@@ -58,11 +70,24 @@ async function onAnswered({ correct, answer }) {
   feedback.value = { correct, answer }
   results.value.push({ word: q.word, correct, skipped: false })
   emit('answered', { correct })
-  if (correct) {
-    autoNext.value = true
-    speak(q.word.word)
+  if (!correct) {
+    await saveThenMoveOn(q, answeredAt, () => saveAnswer(q, 'AGAIN'))
+    return
   }
-  await saveThenMoveOn(q, answeredAt, () => studyApi.answer(q.word.id, { answer: q.answer, correct }))
+  speak(q.word.word)
+  grading.value = true
+  autoNext.value = true
+  autoTimer = setTimeout(() => rate('GOOD'), AUTO_NEXT_DELAY)
+}
+
+/** Grade chosen (or Good by default): save it, then go to the next question as soon as it is saved. */
+async function rate(grade) {
+  if (!grading.value) return
+  grading.value = false
+  cancelAutoNext()
+  const q = current.value
+  nextRequested.value = true
+  await saveThenMoveOn(q, Date.now(), () => saveAnswer(q, grade))
 }
 
 /** Saves the answer, then moves on: right away if "Continue" was pressed meanwhile, else 1.5 s after answering when auto-next is on. */
@@ -76,10 +101,12 @@ async function saveThenMoveOn(q, answeredAt, save) {
   } finally {
     saving.value = false
   }
-  if (nextRequested.value && current.value === q) {
+  // A save error stops here so the user sees the message (Continue / Enter then moves on)
+  if (nextRequested.value && current.value === q && !saveError.value) {
     advance()
     return
   }
+  nextRequested.value = false
   // 1.5 seconds counted from the answer; if saving fails, stop so the user sees the message
   if (autoNext.value && !saveError.value && current.value === q) {
     autoTimer = setTimeout(next, Math.max(AUTO_NEXT_DELAY - (Date.now() - answeredAt), 0))
@@ -111,6 +138,10 @@ function advance() {
 
 function next() {
   if (!feedback.value) return
+  if (grading.value) {
+    rate('GOOD') // Continue / Enter before rating = Good
+    return
+  }
   if (saving.value) {
     nextRequested.value = true // go to the next question as soon as saving finishes
     return
@@ -190,6 +221,12 @@ useKeyboardShortcuts({ Enter: next })
         @known="onKnown"
       />
     </Transition>
+
+    <GradeButtons
+      v-if="grading"
+      :delay="AUTO_NEXT_DELAY"
+      @rate="rate"
+    />
 
     <AlertBox
       v-if="saveError"

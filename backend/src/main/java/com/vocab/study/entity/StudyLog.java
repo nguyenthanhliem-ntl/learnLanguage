@@ -11,6 +11,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import com.vocab.study.Grade;
+
 /** Learn / review history, used for statistics and streaks. */
 @Entity
 @Table(name = "STUDY_LOG")
@@ -35,18 +37,34 @@ public class StudyLog {
     @Column(name = "IS_CORRECT")
     private Boolean correct;
 
+    /** Self-rated grade of a review answer (V13); null for LEARN. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "GRADE", length = 10)
+    private Grade grade;
+
     @Column(name = "CREATED_AT", nullable = false)
     private LocalDateTime createdAt;
 
     protected StudyLog() {
     }
 
+    /** Learning a new word (no grade). */
     public StudyLog(Long userId, Long wordId, ActivityType activityType, Boolean correct, LocalDateTime createdAt) {
+        this(userId, wordId, activityType, correct, null, createdAt);
+    }
+
+    public StudyLog(Long userId, Long wordId, ActivityType activityType, Boolean correct, Grade grade,
+                    LocalDateTime createdAt) {
         this.userId = userId;
         this.wordId = wordId;
         this.activityType = activityType;
         this.correct = correct;
+        this.grade = grade;
         this.createdAt = createdAt;
+    }
+
+    public Grade getGrade() {
+        return grade;
     }
 
     public Long getId() {

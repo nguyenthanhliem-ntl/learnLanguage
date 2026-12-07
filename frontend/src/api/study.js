@@ -29,7 +29,7 @@ export const studyApi = {
   known: (wordId, { answer }) =>
     http.post(`/study/review/${wordId}/known`, { answer, correct: true }).then((res) => res.data),
 
-  // answer: 'CHOICE' | 'TYPE'
-  answer: (wordId, { answer, correct }) =>
-    http.post(`/study/review/${wordId}/answer`, { answer, correct }).then((res) => res.data),
+  // answer: 'CHOICE' | 'TYPE'; grade: 'AGAIN' (wrong) | 'HARD' | 'GOOD' | 'EASY' (self-rated after a correct answer)
+  answer: (wordId, { answer, grade }) =>
+    http.post(`/study/review/${wordId}/answer`, { answer, grade }).then((res) => res.data),
 }

@@ -8,11 +8,15 @@ import org.springframework.stereotype.Component;
 import com.vocab.study.entity.ProgressStatus;
 
 /**
- * SM-2 spaced repetition algorithm (simplified version, see CLAUDE.md §5.4).
+ * SM-2 spaced repetition with four self-rated grades (see CLAUDE.md §5.4).
  * <ul>
- *   <li>Correct: 1st time interval = 1, 2nd time interval = 3, then interval = round(interval * easeFactor);
- *       afterwards easeFactor = min(2.5, easeFactor + 0.1), so a word that was hard once recovers its spacing.</li>
- *   <li>Wrong: repetitions = 0, interval = 1, easeFactor = max(1.3, easeFactor - 0.2).</li>
+ *   <li>AGAIN (forgotten / wrong): repetitions = 0, interval = 1, easeFactor = max(1.3, easeFactor - 0.2).</li>
+ *   <li>HARD / GOOD / EASY: repetitions + 1. Base interval: 1st time 1 day, 2nd time 3 days, then
+ *       HARD = max(interval + 1, round(interval * 1.2)), GOOD = round(interval * easeFactor),
+ *       EASY = round(interval * easeFactor * 1.3); EASY also gets the 1.3 bonus on the first two intervals.</li>
+ *   <li>Then the ease factor follows the original SM-2 formula with q = 3 / 4 / 5:
+ *       easeFactor += 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02), i.e. HARD -0.14, GOOD +0, EASY +0.1,
+ *       kept within [1.3, 3.0]. The interval uses the ease before this answer.</li>
  *   <li>Ease factor starts at 2.5. interval &gt;= 21 moves the word to MASTERED.</li>
  *   <li>interval is capped at {@link #MAX_INTERVAL} days (column INTERVAL_DAYS is NUMBER(5)).</li>
  * </ul>
@@ -22,9 +26,12 @@ public class Sm2Calculator {
 
     public static final double INITIAL_EASE_FACTOR = 2.5;
     public static final double MIN_EASE_FACTOR = 1.3;
+    public static final double MAX_EASE_FACTOR = 3.0;
     public static final double WRONG_PENALTY = 0.2;
-    /** Added to the ease factor after each correct (due) answer, up to {@link #INITIAL_EASE_FACTOR}. */
-    public static final double CORRECT_BONUS = 0.1;
+    /** Interval multiplier for HARD (instead of the ease factor). */
+    public static final double HARD_MULTIPLIER = 1.2;
+    /** Extra interval multiplier for EASY. */
+    public static final double EASY_BONUS = 1.3;
     public static final int MASTERED_INTERVAL = 21;
     /** Maximum review interval: 10 years. */
     public static final int MAX_INTERVAL = 3650;
@@ -46,21 +53,32 @@ public class Sm2Calculator {
         }
     }
 
-    public Result next(State current, boolean correct) {
-        if (!correct) {
+    public Result next(State current, Grade grade) {
+        if (grade == Grade.AGAIN) {
             double ease = Math.max(MIN_EASE_FACTOR, round2(current.easeFactor() - WRONG_PENALTY));
             return new Result(new State(ease, 1, 0), ProgressStatus.LEARNING);
         }
 
         int repetitions = current.repetitions() + 1;
-        int interval = switch (repetitions) {
-            case 1 -> 1;
-            case 2 -> 3;
-            default -> (int) Math.min(Math.round(current.intervalDays() * current.easeFactor()), MAX_INTERVAL);
+        double ef = current.easeFactor();
+        long interval = switch (repetitions) {
+            case 1 -> grade == Grade.EASY ? Math.round(1 * EASY_BONUS) : 1;
+            case 2 -> grade == Grade.EASY ? Math.round(3 * EASY_BONUS) : 3;
+            default -> {
+                int prev = Math.max(current.intervalDays(), 1);
+                yield switch (grade) {
+                    case HARD -> Math.max(prev + 1L, Math.round(prev * HARD_MULTIPLIER));
+                    case EASY -> Math.round(prev * ef * EASY_BONUS);
+                    default -> Math.round(prev * ef);
+                };
+            }
         };
-        // The interval above uses the ease before this answer; then the ease slowly recovers after mistakes
-        double ease = Math.min(INITIAL_EASE_FACTOR, round2(current.easeFactor() + CORRECT_BONUS));
-        return new Result(new State(ease, interval, repetitions), statusFor(interval, repetitions));
+        int capped = (int) Math.min(Math.max(interval, 1), MAX_INTERVAL);
+
+        int fromPerfect = 5 - grade.quality();
+        double ease = round2(ef + 0.1 - fromPerfect * (0.08 + fromPerfect * 0.02));
+        ease = Math.min(MAX_EASE_FACTOR, Math.max(MIN_EASE_FACTOR, ease));
+        return new Result(new State(ease, capped, repetitions), statusFor(capped, repetitions));
     }
 
     private static ProgressStatus statusFor(int interval, int repetitions) {

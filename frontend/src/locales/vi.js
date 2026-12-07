@@ -389,7 +389,15 @@ export default {
     },
     next: 'Tiếp tục',
     known: 'Đã nhớ',
-    knownHint: 'Đã thuộc từ này: tính là trả lời đúng và không hỏi lại trong hôm nay (ngày mai vẫn ôn theo lịch)',
+    knownHint: 'Đã thuộc từ này: tính là Dễ (trả lời đúng) và không hỏi lại trong hôm nay (ngày mai vẫn ôn theo lịch)',
+    // Self-rating after a correct answer (a wrong answer counts as Forgot)
+    gradeLabel: 'Bạn nhớ từ này thế nào?',
+    grades: { AGAIN: 'Quên', HARD: 'Khó', GOOD: 'Được', EASY: 'Dễ' },
+    gradeHints: {
+      HARD: 'Nhớ ra nhưng phải nghĩ lâu: ôn lại sớm hơn',
+      GOOD: 'Nhớ bình thường (tự chọn nếu bạn không bấm)',
+      EASY: 'Nhớ ngay, rất dễ: lần ôn sau cách xa hơn',
+    },
     skipHint: 'Bỏ qua câu này (đã thuộc hoặc không muốn trả lời): không tính đúng sai, từ này sẽ được hỏi lại sau',
     listenAgain: 'Nghe lại',
     hint: 'Gợi ý',

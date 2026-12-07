@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.vocab.common.ApiException;
 import com.vocab.common.AppClock;
 import com.vocab.library.Language;
+import com.vocab.study.Grade;
 import com.vocab.study.Sm2Calculator;
 import com.vocab.study.dto.AnswerMode;
 import com.vocab.study.dto.AnswerRequest;
@@ -156,28 +157,31 @@ public class ReviewService {
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "NOT_LEARNED",
                         "Từ này chưa được học nên chưa thể ôn tập"));
 
-        boolean correct = request.correct();
+        Grade grade = request.resolvedGrade();
+        boolean correct = grade.correct();
         LocalDate today = clock.today();
         if (correct && !progress.isDue(today)) {
-            // Early review answered correctly: keep the SM-2 schedule (only due words get a longer interval)
+            // Early review answered correctly: keep the SM-2 schedule whatever the grade
+            // (only due words get a longer interval)
             progress.recordEarlyCorrect(clock.now());
         } else {
-            // Due (correct or wrong), or wrong on an early review (word forgotten): update with SM-2
-            progress.apply(sm2.next(progress.sm2State(), correct), correct, today, clock.now());
+            // Due (any grade), or wrong on an early review (word forgotten): update with SM-2
+            progress.apply(sm2.next(progress.sm2State(), grade), correct, today, clock.now());
         }
-        studyLogRepository.save(new StudyLog(userId, wordId, request.answer().activityType(), correct, clock.now()));
+        studyLogRepository.save(new StudyLog(userId, wordId, request.answer().activityType(), correct, grade,
+                clock.now()));
 
         return new AnswerResponse(wordId, WordStatus.from(progress.getStatus()), progress.getIntervalDays(),
                 progress.getNextReviewDate());
     }
 
     /**
-     * "Already known": recorded as a correct answer (SM-2 as usual), then the word is left out of review
+     * "Already known": recorded as an EASY answer (SM-2 as usual), then the word is left out of review
      * for the rest of today. It comes back from tomorrow on, following its schedule.
      */
     @Transactional
     public AnswerResponse markKnown(Long userId, Long wordId, AnswerMode answer) {
-        AnswerResponse response = answer(userId, wordId, new AnswerRequest(answer, true));
+        AnswerResponse response = answer(userId, wordId, new AnswerRequest(answer, Grade.EASY));
         progressRepository.findByUserIdAndWordId(userId, wordId).ifPresent(p -> p.hideOn(clock.today()));
         return response;
     }

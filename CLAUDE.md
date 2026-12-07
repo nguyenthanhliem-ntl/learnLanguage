@@ -181,21 +181,23 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 
   - **Chọn**: 4 đáp án xếp lưới 2×2. 3 đáp án sai lấy ngẫu nhiên trong kho của user, khác mặt chữ với đáp án và với nhau. Kho không đủ 4 mặt chữ khác nhau thì chỉ dùng dạng gõ. Phím 1–4.
   - **Gõ**: hàng nút cố định "Gợi ý" (chữ cái đầu + số ký tự) · "Kiểm tra" · "Tiếp tục →". Dạng nghe dùng nút loa to trong card gợi ý để nghe lại (không có nút "Nghe lại" riêng). Nút "Kiểm tra" bấm được cả khi ô trống (tính là trả lời sai — chưa biết từ). Bấm Kiểm tra mà **gõ sai** thì **giữ nguyên chữ đã gõ** trong ô (viền đỏ); **để trống** thì **điền từ đúng vào ô nhập**. Cả hai trường hợp đều hiện đầy đủ đáp án ngay bên dưới (`AnswerFeedback`: loại từ, phiên âm, nghĩa, câu đã trả lời) kèm phát âm. So sánh: bỏ khoảng trắng 2 đầu (kể cả tab, NBSP), gộp khoảng trắng giữa, không phân biệt hoa/thường, bỏ ký tự ẩn zero-width/BOM, chuẩn hóa Unicode NFC.
-  - Ghi `STUDY_LOG`: chọn = `QUIZ`, gõ = `LISTEN`.
+  - Ghi `STUDY_LOG`: chọn = `QUIZ`, gõ = `LISTEN`, kèm `GRADE` (V13).
 - **Nút "Tiếp tục →"** (`NextButton`): cố định bên phải hàng nút dưới câu hỏi (dạng chọn: hàng riêng dưới 4 đáp án; dạng gõ: cùng hàng với Gợi ý / Kiểm tra). Chưa trả lời thì là **bỏ qua** (đã thuộc hoặc không muốn trả lời); đã trả lời thì sang câu tiếp. Không có nút "Tiếp tục" to nào khác. Bỏ qua: không gọi API, không tính đúng sai, không đổi lịch SM-2. Từ bỏ qua được hỏi lại một lần sau ít nhất 5 câu nữa nếu lượt còn đủ dài, không thì để lượt sau.
-- **Nút "Đã nhớ"** (trong `NextButton`, ngay trước "Tiếp tục →", chỉ hiện khi chưa trả lời): dành cho từ đã thuộc, không muốn gặp lại trong hôm nay. Gọi `POST /study/review/{wordId}/known {answer}`: tính là **trả lời đúng** (SM-2 như thường, ghi `STUDY_LOG`, tính vào chuỗi 20 câu đúng và mốc 70%), rồi đặt `HIDDEN_ON = today` để từ không xuất hiện lại tới hết ngày; các bản hỏi lại của từ đó trong lượt hiện tại cũng bị bỏ. Bấm xong thì **hiện đáp án**: dạng gõ điền từ đúng vào ô nhập (viền xanh, không hiện khung `AnswerFeedback`), dạng chọn tô xanh ô đúng, kèm **phát âm** từ đó (`speak()`); giữ **1,5 giây** rồi tự sang câu tiếp (Tiếp tục / Enter để đi ngay). Sang ngày mới từ quay lại theo lịch SM-2.
+- **Nút "Đã nhớ"** (trong `NextButton`, ngay trước "Tiếp tục →", chỉ hiện khi chưa trả lời): dành cho từ đã thuộc, không muốn gặp lại trong hôm nay. Gọi `POST /study/review/{wordId}/known {answer}`: tính là **trả lời đúng, mức Dễ** (`EASY`; SM-2 như thường, ghi `STUDY_LOG`, tính vào chuỗi 20 câu đúng và mốc 70%), rồi đặt `HIDDEN_ON = today` để từ không xuất hiện lại tới hết ngày; các bản hỏi lại của từ đó trong lượt hiện tại cũng bị bỏ. Bấm xong thì **hiện đáp án**: dạng gõ điền từ đúng vào ô nhập (viền xanh, không hiện khung `AnswerFeedback`), dạng chọn tô xanh ô đúng, kèm **phát âm** từ đó (`speak()`); giữ **1,5 giây** rồi tự sang câu tiếp (Tiếp tục / Enter để đi ngay). Sang ngày mới từ quay lại theo lịch SM-2.
 - **Không lặp gần**: các từ hiện ngẫu nhiên, nhưng một từ không xuất hiện lại trong vòng **5 câu**, tính cả giữa hai lượt liên tiếp (`utils/spacing.js`, `arrangeWithGap`). Kho quá ít từ thì làm tốt nhất có thể.
-- **Trả lời đúng**: tô xanh ô đã chọn / ô nhập, phát âm lại từ và hiện đầy đủ thông tin của từ bên dưới (`AnswerFeedback`: loại từ, phiên âm, nghĩa), **sau 1,5 giây tự sang câu tiếp** (vẫn bấm Tiếp tục / Enter để đi ngay).
+- **Trả lời đúng**: tô xanh ô đã chọn / ô nhập, phát âm lại từ và hiện đầy đủ thông tin của từ bên dưới (`AnswerFeedback`: loại từ, phiên âm, nghĩa), rồi hiện hàng **tự đánh giá** "Bạn nhớ từ này thế nào?" **Khó · Được · Dễ** (`components/study/GradeButtons`, phím 1–3; nút Được có thanh đếm ngược). Không bấm thì **sau 1,5 giây tự tính Được** và sang câu tiếp; Tiếp tục / Enter = Được ngay; bấm Khó / Dễ thì lưu và sang câu tiếp ngay. Câu trả lời đúng **chỉ được lưu khi đã có mức** (`POST .../answer {answer, grade}`); thoát giữa chừng (Kết thúc / menu) thì lưu là Được. **Trả lời sai = Quên** (`AGAIN`), lưu ngay, không hiện hàng đánh giá. Chọn sai rồi chọn lại trúng (dạng chọn) không có đánh giá (đã tính Quên). Lưu lỗi thì dừng lại hiện thông báo.
 - **Trả lời sai**: dạng chọn chỉ tô đỏ ô đã chọn, **không lộ đáp án**; dạng gõ thì hiện đáp án như trên. Dạng chọn vẫn được **chọn lại** các ô còn lại (ô sai giữ màu đỏ); chọn trúng ở lần sau thì ô đó xanh và cũng tự sang câu tiếp sau 1,5 giây, nhưng điểm và SM-2 chỉ tính **lần chọn đầu tiên** (API answer chỉ gọi 1 lần) (không tô xanh đáp án đúng, không hiện khung đáp án, không phát âm), chờ người dùng bấm "Tiếp tục →" / Enter. Lưu kết quả lỗi cũng dừng lại.
 - Cuối lượt ôn: tự chuyển tiếp theo §5.3, không hiện thông báo kết quả.
 - Trạng thái hiển thị trong Kho từ: không có tiến độ hoặc `NEW` = Chưa học, `LEARNING`/`REVIEW` = Đang học, `MASTERED` = Đã thuộc.
 
 **SM-2** (đặt trong `study/Sm2Calculator.java`, phải có unit test):
-- Đúng: lần 1 thì `interval = 1`, lần 2 thì `interval = 3`, sau đó `interval = round(interval * easeFactor)`; rồi `easeFactor = min(2.5, easeFactor + 0.1)` (`CORRECT_BONUS`) để từ từng sai hồi lại khoảng cách, không kẹt mãi ở chu kỳ ngắn.
-- Sai: `repetitions = 0`, `interval = 1`, `easeFactor = max(1.3, easeFactor - 0.2)`.
-- Ease factor bắt đầu ở 2.5. Từ có `interval >= 21` thì chuyển trạng thái `MASTERED`.
+- 4 mức (`study/Grade.java`): `AGAIN` Quên (= sai), `HARD` Khó (q=3), `GOOD` Được (q=4), `EASY` Dễ (q=5). API nhận `grade`; body cũ `{correct}` vẫn được (true = GOOD, false = AGAIN), gửi cả hai mà mâu thuẫn = 400.
+- Đúng (Khó / Được / Dễ): `repetitions + 1`. Khoảng cơ bản: lần 1 = 1 ngày, lần 2 = 3 ngày, sau đó Khó = `max(interval + 1, round(interval × 1.2))`, Được = `round(interval × easeFactor)`, Dễ = `round(interval × easeFactor × 1.3)` (Dễ cũng nhân 1.3 ở 2 lần đầu: 1 → 1, 3 → 4). Khoảng dùng ease **trước** lần trả lời này.
+- Ease theo **SM-2 gốc**: `easeFactor += 0.1 − (5 − q) × (0.08 + (5 − q) × 0.02)` → Khó −0,14, Được giữ nguyên, Dễ +0,1; giới hạn **[1.3, 3.0]**. Từ từng sai chỉ hồi ease khi chọn Dễ (đúng như SM-2 gốc).
+- Quên: `repetitions = 0`, `interval = 1`, `easeFactor = max(1.3, easeFactor − 0.2)`.
+- Học từ mới (Next ở flashcard) tính như Được. Ease factor bắt đầu ở 2.5. Từ có `interval >= 21` thì chuyển trạng thái `MASTERED`.
 - `interval` tối đa `MAX_INTERVAL = 3650` ngày (cột `INTERVAL_DAYS` là `NUMBER(5)`).
-- **Chỉ từ đã đến hạn** (`next_review_date <= today`) mới được cập nhật SM-2 khi trả lời đúng. **Ôn sớm mà đúng** (từ chưa đến hạn, vd hỏi lại trong phần ôn liên tục) chỉ ghi `STUDY_LOG` + `correct_count`, **không** đổi lịch (`UserWordProgress.recordEarlyCorrect`); nếu không, ôn nhiều lần trong ngày sẽ nhân khoảng cách lên hàng trăm năm. Trả lời **sai** thì luôn áp dụng SM-2 (đặt lại về 1 ngày).
+- **Chỉ từ đã đến hạn** (`next_review_date <= today`) mới được cập nhật SM-2 khi trả lời đúng (mọi mức). **Ôn sớm mà đúng** (dù Khó / Được / Dễ) (từ chưa đến hạn, vd hỏi lại trong phần ôn liên tục) chỉ ghi `STUDY_LOG` + `correct_count`, **không** đổi lịch (`UserWordProgress.recordEarlyCorrect`); nếu không, ôn nhiều lần trong ngày sẽ nhân khoảng cách lên hàng trăm năm. Trả lời **sai** thì luôn áp dụng SM-2 (đặt lại về 1 ngày).
 
 ### 5.5. Dashboard (trang chủ sau khi đăng nhập)
 - Trang chỉ gồm 2 phần: card "Hôm nay" (nhãn "Hôm nay", lời chào, bên dưới là Tần suất học theo tháng) và Kho từ vựng A1–C2 (§5.6). Không có thẻ số liệu, không có nút nhanh, không có câu tóm tắt hôm nay.
@@ -237,7 +239,7 @@ WORDS               id, user_id, word, part_of_speech, phonetic, meaning, create
 USER_WORD_PROGRESS  id, user_id, word_id, status (NEW/LEARNING/REVIEW/MASTERED),
                     ease_factor, interval_days, repetitions, next_review_date,
                     last_reviewed_at, correct_count, wrong_count
-STUDY_LOG           id, user_id, word_id, activity_type (LEARN/QUIZ/LISTEN),
+STUDY_LOG           id, user_id, word_id, activity_type (LEARN/QUIZ/LISTEN), grade (AGAIN/HARD/GOOD/EASY, V13; null với LEARN và log cũ),
                     is_correct, created_at
 VOCAB_LIBRARY       id, level_code (A1..C2), word, part_of_speech, phonetic, meaning, note
 SKILL_RESULT        id, user_id, language_code, skill (LISTENING/SPEAKING/READING/WRITING), level_code (null được),
@@ -261,7 +263,9 @@ POST   /words/import                # multipart file
 GET    /words/import/template       # tải file mẫu
 POST   /study/new?lang=&limit=      POST /study/new/{wordId}/remember   # POST vì có thể chép từ của cấp độ vào kho; remember bấm 2 lần không lỗi
 GET    /study/review?lang=&exclude=1,2&ids=3,4&fresh=   # exclude / ids tối đa 200 id (vượt = 400 TOO_MANY_IDS); client chỉ gửi 200 id gần nhất. 1 lượt ôn 20–30 câu {questions: [{word, prompt: LISTEN|MEANING|PHONETIC, answer: CHOICE|TYPE, options}]}
-POST   /study/review/{wordId}/answer  {answer: CHOICE|TYPE, correct}
+POST   /study/review/{wordId}/answer  {answer: CHOICE|TYPE, grade: AGAIN|HARD|GOOD|EASY}   # hoặc {correct} kiểu cũ
+GET    /skills/results?skill=READING&lang=   # [{exercise, level, attempts, bestCorrect, bestTotal, lastCorrect, lastTotal, lastAt}]
+POST   /skills/results {language, skill, level, exercise, correct, total}   # 201 + kết quả mới của bộ đó; correct > total / sai mã = 400
 GET    /stats/dashboard?lang=en     GET  /stats/activity?days=7&lang=      GET /stats/monthly?month=2026-10&lang=
        # activity/monthly: mỗi ngày {date, learned, reviewed, skillQuestions, skillExercises}
        # dashboard: 1 ngôn ngữ (mặc định en, vì mục tiêu ngày tính riêng từng ngôn ngữ); activity/monthly: bỏ lang = mọi ngôn ngữ
@@ -332,7 +336,7 @@ Không làm section bảng giá và không dùng testimonial giả. Nếu cần 
 - **Dashboard**: card "Hôm nay" (lời chào + lịch nhiệt theo tháng 1 hàng, màu trắng trên gradient), rồi Kho từ vựng A1–C2.
 - **Luyện tập**: tiêu đề kèm nhãn chế độ hiện tại ("Ôn từ đã học" / "Học từ mới") và nút "Kết thúc"; không có thông báo giữa các lượt; thanh tiến độ chỉ có ở phần học từ mới (x/mục tiêu hôm nay), phần ôn không có bộ đếm.
 - **Flashcard**: thẻ rộng bằng thanh tiến độ (cùng nút Next), `rounded-3xl`, hiệu ứng lật 3D (`transform-style: preserve-3d`, 0.5s). Mặt trước chỉ có từ `text-4xl font-bold`, nút loa, và nút xoay tròn `primary-600` để lật. Mặt sau nền gradient `hero`: loại từ, phiên âm + nút loa nhỏ (`SpeakButton variant="hero"`, trắng mờ) ngay cạnh phiên âm, ngữ nghĩa; chừa khoảng trống dưới cho nút xoay. Bên dưới thẻ là nút Next.
-- **Câu ôn** (`components/study/`): `QuestionPrompt` (card gợi ý: nút loa lớn / nghĩa + loại từ / "(loại từ) phiên âm `font-mono`" + nút loa, nghĩa ở dòng dưới), `ChoiceQuestion` (4 lựa chọn lưới 2×2 có số 1–4 ở đầu; chọn đúng thì ô đó `success`, chọn sai thì chỉ ô đó `danger`), `TypeQuestion` (input to căn giữa; hàng nút Gợi ý · Kiểm tra bên trái; gõ sai giữ nguyên chữ đã gõ, để trống thì điền từ đúng vào input), `NextButton` ("Tiếp tục →" bên phải hàng nút), `AnswerFeedback` (hiện dưới câu hỏi khi trả lời đúng, hoặc khi câu gõ trả lời sai).
+- **Câu ôn** (`components/study/`): `QuestionPrompt` (card gợi ý: nút loa lớn / nghĩa + loại từ / "(loại từ) phiên âm `font-mono`" + nút loa, nghĩa ở dòng dưới), `ChoiceQuestion` (4 lựa chọn lưới 2×2 có số 1–4 ở đầu; chọn đúng thì ô đó `success`, chọn sai thì chỉ ô đó `danger`), `TypeQuestion` (input to căn giữa; hàng nút Gợi ý · Kiểm tra bên trái; gõ sai giữ nguyên chữ đã gõ, để trống thì điền từ đúng vào input), `NextButton` ("Tiếp tục →" bên phải hàng nút), `AnswerFeedback` (hiện dưới câu hỏi khi trả lời đúng, hoặc khi câu gõ trả lời sai), `GradeButtons` (Khó · Được · Dễ sau khi trả lời đúng, nằm trong `ReviewSession` dưới câu hỏi).
 
 ### 8.5. Quy tắc chung về UI
 - Responsive cho 3 mức `sm`, `md`, `lg`. Không để cuộn ngang ở màn 360px.
@@ -352,9 +356,9 @@ Không làm section bảng giá và không dùng testimonial giả. Nếu cần 
 - Vi phạm ràng buộc DB (`DataIntegrityViolationException`, thường do 2 request đua nhau) trả **409 CONFLICT**, không phải 500. `remember` bấm 2 lần cùng lúc thì chạy lại trong transaction mới và trả kết quả bình thường.
 - Mật khẩu: BCrypt chỉ nhận 72 **byte** → `@MaxUtf8Bytes` trên mật khẩu đăng ký / mật khẩu mới (400), `Passwords.matches` coi mật khẩu quá dài là sai (không ném lỗi). Đăng nhập với tên không tồn tại vẫn chạy BCrypt với hash giả (không lộ tài khoản qua thời gian phản hồi).
 - JWT có claim `ver` = `USERS.TOKEN_VERSION` (V11); `JwtAuthFilter` bỏ token có `ver` cũ (cache 30 giây ở `TokenVersionCache`). Đổi mật khẩu tăng version (thiết bị khác bị đăng xuất) và trả token mới cho phiên hiện tại.
-- **Quyết định thiết kế**: kết quả đúng/sai do client gửi lên (`POST /study/review/{id}/answer {correct}`) và câu hỏi chứa sẵn đáp án. Chấp nhận được vì đây là app học cá nhân, gian lận chỉ hại chính người học; đổi sang chấm ở server chỉ cần khi có bảng xếp hạng / thi đua giữa người dùng.
+- **Quyết định thiết kế**: kết quả đúng/sai và mức nhớ do client gửi lên (`POST /study/review/{id}/answer {grade}`) và câu hỏi chứa sẵn đáp án. Chấp nhận được vì đây là app học cá nhân, gian lận chỉ hại chính người học; đổi sang chấm ở server chỉ cần khi có bảng xếp hạng / thi đua giữa người dùng.
 - Thêm từ bằng tay và import Excel **chỉ cho tiếng Anh** (`WordService.ensureManualEntrySupported`, `?lang=ko` → 400 `MANUAL_ENTRY_NOT_SUPPORTED`); từ tiếng Hàn chỉ đến từ các cấp TOPIK.
-- Viết test cho `Sm2Calculator`, `WordService` (kiểm tra trùng), `ExcelImportService`, `ReviewQuestionBuilder` (đáp án nhiễu của trắc nghiệm), `StreakCalculator`, `Passwords` / `@MaxUtf8Bytes` và `TokenVersionCache`.
+- Viết test cho `Sm2Calculator`, `WordService` (kiểm tra trùng), `ExcelImportService`, `ReviewQuestionBuilder` (đáp án nhiễu của trắc nghiệm), `StreakCalculator`, `Passwords` / `@MaxUtf8Bytes`, `TokenVersionCache`, `WordForms` (tra nghĩa bỏ đuôi) và `SkillResultService.validate`.
 
 **Frontend**
 - Chỉ dùng `<script setup>` và Composition API. Component đặt tên PascalCase.
