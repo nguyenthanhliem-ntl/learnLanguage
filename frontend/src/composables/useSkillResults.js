@@ -12,11 +12,11 @@ export const SPEAKING_PASS = 80
  * - track(): saves a set made of several questions once each time it becomes finished; reset() starts a new attempt
  *   (individual retries after that do not save it again, so the chart does not count the whole set twice).
  */
-export function useSkillResults(skill) {
+export function useSkillResults(skill, lang = 'en') {
   const byExercise = reactive({})
   const saveError = ref('')
 
-  skillsApi.results(skill)
+  skillsApi.results(skill, lang)
     .then((list) => list.forEach((r) => { byExercise[r.exercise] = r }))
     .catch(() => {}) // the page still works; marks are just not shown
 
@@ -24,7 +24,7 @@ export function useSkillResults(skill) {
     if (!total) return
     saveError.value = ''
     try {
-      byExercise[exercise] = await skillsApi.save({ skill, level, exercise, correct, total })
+      byExercise[exercise] = await skillsApi.save({ skill, level, exercise, correct, total }, lang)
     } catch (e) {
       saveError.value = getErrorMessage(e)
     }

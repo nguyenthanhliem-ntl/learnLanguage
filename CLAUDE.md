@@ -67,11 +67,13 @@ Website học từ vựng tiếng Anh bằng flashcard cho người Việt mới
         │   ├── grammar/        # ExampleSentence, GrammarExercises
         │   ├── library/        # LevelLibrary (kho A1–C2 trên Tổng quan)
         │   ├── skills/         # SkillHeader, LevelTabs, WordCheck, ChoiceQuiz (Nghe/Nói/Đọc/Viết)
+        │   ├── certificate/    # ExamGroup (1 nhóm câu của bài thi chứng chỉ)
         │   └── study/          # Flashcard, QuestionPrompt, ChoiceQuestion, TypeQuestion, NextButton, AnswerFeedback
         ├── data/grammar/       # tenses.js (12 thì + cặp thì dễ nhầm), irregularVerbs.js (bảng động từ bất quy tắc) — file tĩnh
-        ├── views/              # … grammar/GrammarView, GrammarTenseView, IrregularVerbsView
+        ├── views/              # … grammar/GrammarView, GrammarTenseView, IrregularVerbsView, certificate/CertificateView, CertificateExamView
         ├── data/english/skills/ # listening.js, speaking.js, reading.js, writing.js — file tĩnh (§5.9)
-        ├── utils/              # spacing.js, answer.js (chuẩn hóa câu trả lời gõ tay), wordDiff.js (chấm từng từ)
+        ├── data/english/toeic/, data/korean/topik/  # đề thi chứng chỉ TOEIC / TOPIK — file tĩnh (§5.10)
+        ├── utils/              # spacing.js, answer.js (chuẩn hóa câu trả lời gõ tay), wordDiff.js (chấm từng từ), certificate.js (dựng đề, tráo đáp án, mốc đạt)
         ├── composables/        # useSpeech, useSpeechRecognition, useKeyboardShortcuts...
         └── assets/
 ```
@@ -90,7 +92,7 @@ cd frontend && npm install
 cd frontend && npm run dev                 # chạy ở http://localhost:5173
 cd frontend && npm run build
 cd frontend && npm run lint
-cd frontend && npm test                    # Vitest (src/**/*.test.js): wordDiff, answer, spacing
+cd frontend && npm test                    # Vitest (src/**/*.test.js): wordDiff, answer, spacing, certificate
 ```
 - `npm test` chạy qua `scripts/test.mjs`: chuyển về đúng chữ hoa/thường của thư mục rồi mới nạp Vitest, vì trên Windows terminal mở ở `d:\...` (ổ đĩa chữ thường, vd VS Code) làm Vitest nạp module 2 lần và mọi file test lỗi "Cannot read properties of undefined (reading 'config')".
 
@@ -234,6 +236,13 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 - **Đọc**: 28 bài — 6 bài/cấp A1–B2 và 4 bài C1 (tab C1 chỉ có ở trang Đọc). 2 bài đầu mỗi cấp nằm trong `reading.js`, các bài thêm ở `reading/<cấp>.js` và được nối vào `readingLevels`. Từ mới có thể khai báo `forms` khi bài dùng dạng khác (balconies, got used to) để vẫn tô sáng được. Thẻ bài ở `/reading`. Trang bài: khối tiêu đề gradient `hero`, "Nghe cả bài", "Xem bản dịch" (bản dịch dưới từng đoạn); từ mới tô sẵn trong bài (bấm = phát âm + sáng trong danh sách), cột **Từ mới trong bài** có nút **Thêm vào kho ôn tập** (`wordsApi.create`, 409 = "Đã có trong kho"). **Chạm vào từ bất kỳ** trong bài: phát âm + popup (đáy màn hình, trên bottom nav ở mobile; Esc / nút X để đóng) hiện nghĩa trong bài (nếu là từ mới) và các nghĩa trong kho A1–C2 (`GET /library/lookup`, backend thử cả dạng bỏ đuôi -s/-ed/-ing/-er/-est/-ly bằng `library/service/WordForms`; dạng quá khứ bất quy tắc được đổi về V1 bằng `irregularVerbs.js`), mỗi nghĩa có nút **Thêm vào kho ôn tập** → vào "Kho từ vựng của tôi" (từ tự thêm, `LIBRARY_ID` null); cuối bài 3–4 câu hỏi đọc hiểu + điểm, nút Làm lại.
 - **Viết**: *Sắp xếp câu* 6 câu/cấp (bấm các ô chữ để ghép, bấm lại để bỏ; Kiểm tra khi dùng hết ô) và *Dịch câu Việt → Anh* 6 câu/cấp (nhiều đáp án chấp nhận, bỏ qua hoa/thường và dấu câu; sai thì `WordCheck` so với đáp án gần nhất). Luôn hiện đáp án mẫu kèm loa.
 
+### 5.10. Chứng chỉ TOEIC · TOPIK (thẻ "Chứng chỉ" ở trang chủ ngôn ngữ)
+- Tiếng Anh: **TOEIC** (`/toeic`, bài `/toeic/:level/:test` – route `toeicExam`); tiếng Hàn: **TOPIK** (`/korean/topik`, bài – route `koreanTopikExam`). Cùng giao diện `views/certificate/CertificateView` + `CertificateExamView` (prop `lang`), chữ giao diện ở `locales/certificate.js` (khóa `certificate`).
+- Cấp: TOEIC 6 khoảng điểm `T0` (<300) · `T300` (300–450) · `T450` · `T600` · `T750` · `T850` (850–990); TOPIK `TOPIK1`–`TOPIK6`. Mỗi cấp **tối đa 10 đề** (`MAX_TESTS`), hiện có 2 đề/cấp; thêm đề = thêm phần tử vào mảng `tests` của file cấp (`data/english/toeic/t600.js`, `data/korean/topik/topik3.js`…), không cần sửa code.
+- Mỗi đề **30 câu**, 6 phần: Nghe (6 câu hỏi–đáp 3 lựa chọn, 1 hội thoại × 3, 1 bài nói × 3) + Đọc (8 câu điền, 1 đoạn điền 4 chỗ trống, 2 bài đọc × 3). Dữ liệu viết gọn `[câu hỏi, đáp án, chỉ số đúng, giải thích]`; `buildExam` đánh số 1–30 và **tráo đáp án cố định** theo seed (mulberry32, cùng đề luôn cùng thứ tự). Phần nghe đọc bằng `speak()` (`en-US` / `ko-KR`); trình duyệt không có giọng đọc thì hiện lời thoại.
+- **Đạt khi đúng ≥ 80%** (`PASS_PERCENT`, 24/30). Nộp bài (còn câu chưa làm thì hỏi xác nhận) → điểm từng phần, Đạt / Chưa đạt, đáp án + giải thích từng câu, nút Làm lại / Đề tiếp theo / Về danh sách. Đạt hay chưa đạt đều **làm lại được**. Rời trang khi đang làm dở thì hỏi xác nhận.
+- Lưu vào `SKILL_RESULT` với `skill = CERT` (V15), `level` = mã cấp ở trên (`Language.parseCertLevel`), `exercise` = `toeic-t600-1` / `topik-topik3-2`. Danh sách đề hiện "Chưa làm" / "Đã đạt" / "Chưa đạt", điểm cao nhất, số lần làm, "Đã đạt x/y đề" của cấp; tab cấp có dấu ✓ khi đạt hết đề. Câu của bài thi được tính vào lịch nhiệt và streak như bài kỹ năng.
+
 ## 6. Database
 
 ```
@@ -246,7 +255,7 @@ USER_WORD_PROGRESS  id, user_id, word_id, status (NEW/LEARNING/REVIEW/MASTERED),
 STUDY_LOG           id, user_id, word_id, activity_type (LEARN/QUIZ/LISTEN), grade (AGAIN/HARD/GOOD/EASY, V13; null với LEARN và log cũ),
                     is_correct, created_at
 VOCAB_LIBRARY       id, level_code (A1..C2), word, part_of_speech, phonetic, meaning, note
-SKILL_RESULT        id, user_id, language_code, skill (LISTENING/SPEAKING/READING/WRITING), level_code (null được),
+SKILL_RESULT        id, user_id, language_code, skill (LISTENING/SPEAKING/READING/WRITING/CERT — CERT thêm ở V15), level_code (null được),
                     exercise_key, correct, total, created_at          (V12; 1 dòng / lần làm xong 1 bộ)
 ```
 - `USERS.STUDY_LEVEL` (A1..C2, null = kho tự thêm), `WORDS.LIBRARY_ID` (FK tới VOCAB_LIBRARY, null = tự thêm) — thêm ở V3.
@@ -271,8 +280,8 @@ GET    /words/import/template       # tải file mẫu
 POST   /study/new?lang=&limit=      POST /study/new/{wordId}/remember   # POST vì có thể chép từ của cấp độ vào kho; remember bấm 2 lần không lỗi
 GET    /study/review?lang=&exclude=1,2&ids=3,4&fresh=   # exclude / ids tối đa 200 id (vượt = 400 TOO_MANY_IDS); client chỉ gửi 200 id gần nhất. 1 lượt ôn 20–30 câu {questions: [{word, prompt: LISTEN|MEANING|PHONETIC, answer: CHOICE|TYPE, options}]}
 POST   /study/review/{wordId}/answer  {answer: CHOICE|TYPE, grade: AGAIN|HARD|GOOD|EASY}   # hoặc {correct} kiểu cũ
-GET    /skills/results?skill=READING&lang=   # [{exercise, level, attempts, bestCorrect, bestTotal, lastCorrect, lastTotal, lastAt}]
-POST   /skills/results {language, skill, level, exercise, correct, total}   # 201 + kết quả mới của bộ đó; correct > total / sai mã = 400
+GET    /skills/results?skill=READING|CERT&lang=   # [{exercise, level, attempts, bestCorrect, bestTotal, lastCorrect, lastTotal, lastAt}]
+POST   /skills/results {language, skill, level, exercise, correct, total}   # 201 + kết quả mới của bộ đó; correct > total / sai mã = 400; CERT: level = T0..T850 (en) / TOPIK1..TOPIK6 (ko)
 GET    /stats/dashboard?lang=en     GET  /stats/activity?days=7&lang=      GET /stats/monthly?month=2026-10&lang=
        # activity/monthly: mỗi ngày {date, learned, reviewed, skillQuestions, skillExercises}
        # dashboard: 1 ngôn ngữ (mặc định en, vì mục tiêu ngày tính riêng từng ngôn ngữ); activity/monthly: bỏ lang = mọi ngôn ngữ
@@ -365,7 +374,7 @@ Không làm section bảng giá và không dùng testimonial giả. Nếu cần 
 - JWT có claim `ver` = `USERS.TOKEN_VERSION` (V11); `JwtAuthFilter` bỏ token có `ver` cũ (cache 30 giây ở `TokenVersionCache`). Đổi mật khẩu tăng version (thiết bị khác bị đăng xuất) và trả token mới cho phiên hiện tại.
 - **Quyết định thiết kế**: kết quả đúng/sai và mức nhớ do client gửi lên (`POST /study/review/{id}/answer {grade}`) và câu hỏi chứa sẵn đáp án. Chấp nhận được vì đây là app học cá nhân, gian lận chỉ hại chính người học; đổi sang chấm ở server chỉ cần khi có bảng xếp hạng / thi đua giữa người dùng.
 - Thêm từ bằng tay và import Excel **chỉ cho tiếng Anh** (`WordService.ensureManualEntrySupported`, `?lang=ko` → 400 `MANUAL_ENTRY_NOT_SUPPORTED`); từ tiếng Hàn chỉ đến từ các cấp TOPIK.
-- Viết test cho `Sm2Calculator`, `WordService` (kiểm tra trùng), `ExcelImportService`, `ReviewQuestionBuilder` (đáp án nhiễu của trắc nghiệm), `StreakCalculator`, `Passwords` / `@MaxUtf8Bytes`, `TokenVersionCache`, `WordForms` (tra nghĩa bỏ đuôi), `SkillResultService.validate`, `RecoveryCodes` + đặt lại mật khẩu (`AuthServiceRecoveryTest`) và tạo mã mới / xóa tài khoản (`UserServiceAccountTest`).
+- Viết test cho `Sm2Calculator`, `WordService` (kiểm tra trùng), `ExcelImportService`, `ReviewQuestionBuilder` (đáp án nhiễu của trắc nghiệm), `StreakCalculator`, `Passwords` / `@MaxUtf8Bytes`, `TokenVersionCache`, `WordForms` (tra nghĩa bỏ đuôi), `SkillResultService.validate` (cả cấp chứng chỉ), `RecoveryCodes` + đặt lại mật khẩu (`AuthServiceRecoveryTest`) và tạo mã mới / xóa tài khoản (`UserServiceAccountTest`).
 
 **Frontend**
 - Chỉ dùng `<script setup>` và Composition API. Component đặt tên PascalCase.

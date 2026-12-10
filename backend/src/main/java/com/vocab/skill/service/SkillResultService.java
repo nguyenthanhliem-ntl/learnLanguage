@@ -50,7 +50,14 @@ public class SkillResultService {
     static Valid validate(SkillResultRequest request) {
         Language language = Language.parse(request.language());
         Skill skill = Skill.parse(request.skill());
-        String level = request.level() == null || request.level().isBlank() ? null : language.parseLevel(request.level());
+        boolean noLevel = request.level() == null || request.level().isBlank();
+        String level;
+        if (skill == Skill.CERT) {
+            // Every certificate test belongs to a band / level
+            level = language.parseCertLevel(noLevel ? null : request.level());
+        } else {
+            level = noLevel ? null : language.parseLevel(request.level());
+        }
         if (request.correct() > request.total()) {
             throw ApiException.badRequest("INVALID_SCORE", "Số câu đúng không được lớn hơn tổng số câu");
         }

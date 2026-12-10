@@ -38,6 +38,24 @@ class SkillResultServiceTest {
     }
 
     @Test
+    void certificateTestsUseTheBandsOfTheLanguage() {
+        SkillResultService.Valid toeic = SkillResultService.validate(req("en", "cert", "t600", 25, 30));
+        assertThat(toeic.skill()).isEqualTo(Skill.CERT);
+        assertThat(toeic.level()).isEqualTo("T600");
+        assertThat(SkillResultService.validate(req("ko", "CERT", "TOPIK3", 20, 30)).level()).isEqualTo("TOPIK3");
+        // A band is required, and it must be a certificate band of that language
+        assertThatThrownBy(() -> SkillResultService.validate(req("en", "CERT", null, 1, 30)))
+                .isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> SkillResultService.validate(req("en", "CERT", "B1", 1, 30)))
+                .isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> SkillResultService.validate(req("ko", "CERT", "T600", 1, 30)))
+                .isInstanceOf(ApiException.class);
+        // Bands are not CEFR levels for the four skills
+        assertThatThrownBy(() -> SkillResultService.validate(req("en", "READING", "T600", 1, 30)))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
     void rejectsMoreCorrectThanTotal() {
         assertThatThrownBy(() -> SkillResultService.validate(req("en", "LISTENING", "A1", 9, 8)))
                 .isInstanceOf(ApiException.class);

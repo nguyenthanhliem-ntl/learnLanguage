@@ -2,6 +2,7 @@
 import landing from './landing'
 import korean from './korean'
 import skills from './skills'
+import certificate from './certificate'
 
 export default {
   app: {
@@ -183,6 +184,7 @@ export default {
     writing: { label: 'Viết', short: 'Viết' },
     korean: { label: 'Tiếng Hàn', short: 'Tiếng Hàn' },
     koreanHangul: { label: 'Bảng chữ Hangul', short: 'Hangul' },
+    certificate: { label: 'Chứng chỉ', short: 'Chứng chỉ' },
   },
   irregular: {
     label: 'Động từ bất quy tắc',
@@ -278,10 +280,12 @@ export default {
       speaking: 'Đọc câu mẫu vào micro và luyện các cặp âm dễ nhầm.',
       reading: 'Bài đọc theo cấp độ, chạm vào từ bất kỳ để xem nghĩa và thêm vào kho.',
       writing: 'Sắp xếp từ thành câu và dịch câu tiếng Việt sang tiếng Anh.',
+      toeic: 'Đề luyện TOEIC Nghe – Đọc theo 6 khoảng điểm, chấm Đạt / Chưa đạt, làm lại được.',
       koreanHangul: 'Nguyên âm, phụ âm, patchim và cách ghép chữ Hangul.',
       koreanPractice: 'Ôn từ đã học rồi học từ mới theo cấp độ TOPIK.',
       koreanWords: 'Danh sách các từ tiếng Hàn bạn đã học.',
       koreanGrammar: 'Các mẫu ngữ pháp theo cấp độ, kèm ví dụ và bài tập.',
+      koreanTopik: 'Đề luyện TOPIK Nghe – Đọc theo cấp 1–6, chấm Đạt / Chưa đạt, làm lại được.',
     },
   },
   englishHome: {
@@ -476,4 +480,5 @@ export default {
   landing,
   korean,
   skills,
+  certificate,
 }

@@ -4,9 +4,9 @@ import java.util.Locale;
 
 import com.vocab.common.ApiException;
 
-/** The four skills whose exercise results are saved (SKILL_RESULT.SKILL). */
+/** Kinds of saved exercise results (SKILL_RESULT.SKILL): the four skills and certificate practice tests (CERT, V15). */
 public enum Skill {
-    LISTENING, SPEAKING, READING, WRITING;
+    LISTENING, SPEAKING, READING, WRITING, CERT;
 
     /** Parses a request value (case-insensitive); unknown or empty = 400. */
     public static Skill parse(String value) {

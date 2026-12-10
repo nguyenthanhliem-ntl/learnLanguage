@@ -68,6 +68,21 @@ const routes = [
         meta: { ...EN, nav: 'reading' },
       },
       { path: 'writing', name: 'writing', component: () => import('@/views/english/skills/WritingView.vue'), meta: EN },
+      // Certificate practice tests (TOEIC by score band)
+      {
+        path: 'toeic',
+        name: 'toeic',
+        component: () => import('@/views/certificate/CertificateView.vue'),
+        props: { lang: 'en' },
+        meta: EN,
+      },
+      {
+        path: 'toeic/:level/:test',
+        name: 'toeicExam',
+        component: () => import('@/views/certificate/CertificateExamView.vue'),
+        props: (r) => ({ lang: 'en', level: r.params.level, test: r.params.test }),
+        meta: { ...EN, nav: 'toeic' },
+      },
       {
         path: 'grammar/:slug',
         name: 'grammarTense',
@@ -90,6 +105,20 @@ const routes = [
             name: 'koreanGrammarDetail',
             component: () => import('@/views/korean/KoreanGrammarDetailView.vue'),
             meta: { nav: 'koreanGrammar' },
+          },
+          // Certificate practice tests (TOPIK levels 1–6)
+          {
+            path: 'topik',
+            name: 'koreanTopik',
+            component: () => import('@/views/certificate/CertificateView.vue'),
+            props: { lang: 'ko' },
+          },
+          {
+            path: 'topik/:level/:test',
+            name: 'koreanTopikExam',
+            component: () => import('@/views/certificate/CertificateExamView.vue'),
+            props: (r) => ({ lang: 'ko', level: r.params.level, test: r.params.test }),
+            meta: { nav: 'koreanTopik' },
           },
         ],
       },

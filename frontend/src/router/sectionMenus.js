@@ -17,12 +17,14 @@ export const sectionMenus = {
     item('speaking', 'microphone', 'speaking'),
     item('reading', 'newspaper', 'reading'),
     item('writing', 'pencil', 'writing'),
+    item('toeic', 'checkCircle', 'certificate'),
   ],
   ko: [
     item('koreanHangul', 'language', 'koreanHangul'),
     item('koreanPractice', 'book', 'practice'),
     item('koreanWords', 'stack', 'words'),
     item('koreanGrammar', 'document', 'grammar'),
+    item('koreanTopik', 'checkCircle', 'certificate'),
   ],
 }
 
