@@ -8,6 +8,7 @@ const item = (name, icon, navKey) => ({ name, icon, label: t.nav[navKey].label, 
 export const sectionMenus = {
   en: [
     item('practice', 'book', 'practice'),
+    item('todayWords', 'clock', 'today'),
     item('words', 'stack', 'words'),
     item('addWord', 'plus', 'addWord'),
     item('grammar', 'document', 'grammar'),
@@ -22,6 +23,7 @@ export const sectionMenus = {
   ko: [
     item('koreanHangul', 'language', 'koreanHangul'),
     item('koreanPractice', 'book', 'practice'),
+    item('koreanToday', 'clock', 'today'),
     item('koreanWords', 'stack', 'words'),
     item('koreanGrammar', 'document', 'grammar'),
     item('koreanTopik', 'checkCircle', 'certificate'),

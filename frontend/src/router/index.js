@@ -42,6 +42,7 @@ const routes = [
       // English section (meta.section selects the language sub-menu in AppLayout)
       { path: 'english', name: 'englishHome', component: () => import('@/views/EnglishHomeView.vue'), meta: EN },
       { path: 'practice', name: 'practice', component: () => import('@/views/study/PracticeView.vue'), meta: EN },
+      { path: 'today', name: 'todayWords', component: () => import('@/views/study/TodayView.vue'), meta: EN },
       { path: 'words', name: 'words', component: () => import('@/views/words/WordListView.vue'), meta: EN },
       { path: 'words/new', name: 'addWord', component: () => import('@/views/words/AddWordView.vue'), meta: EN },
       { path: 'grammar', name: 'grammar', component: () => import('@/views/grammar/GrammarView.vue'), meta: EN },
@@ -98,6 +99,7 @@ const routes = [
           { path: '', name: 'koreanHome', component: () => import('@/views/korean/KoreanHomeView.vue') },
           { path: 'hangul', name: 'koreanHangul', component: () => import('@/views/korean/HangulView.vue') },
           { path: 'practice', name: 'koreanPractice', component: () => import('@/views/study/PracticeView.vue') },
+          { path: 'today', name: 'koreanToday', component: () => import('@/views/study/TodayView.vue') },
           { path: 'words', name: 'koreanWords', component: () => import('@/views/words/WordListView.vue') },
           { path: 'grammar', name: 'koreanGrammar', component: () => import('@/views/korean/KoreanGrammarView.vue') },
           {

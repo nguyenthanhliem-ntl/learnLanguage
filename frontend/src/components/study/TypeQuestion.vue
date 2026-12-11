@@ -14,6 +14,7 @@ import t from '@/locales/vi'
 // an empty answer fills in the correct word.
 const props = defineProps({
   question: { type: Object, required: true }, // { word, prompt }
+  allowKnown: { type: Boolean, default: true }, // show the "Already known" button
 })
 const emit = defineEmits(['answered', 'next', 'known'])
 
@@ -109,6 +110,7 @@ onMounted(async () => {
       </BaseButton>
       <NextButton
         :answered="result !== null"
+        :allow-known="allowKnown"
         @next="emit('next')"
         @known="markKnown"
       />

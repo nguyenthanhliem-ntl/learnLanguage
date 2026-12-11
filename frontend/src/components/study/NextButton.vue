@@ -7,6 +7,7 @@ import t from '@/locales/vi'
 // - "Continue →": not answered yet = skip this question; answered = go to the next question.
 defineProps({
   answered: { type: Boolean, default: false },
+  allowKnown: { type: Boolean, default: true }, // false on pages that save nothing ("Learned today")
 })
 defineEmits(['next', 'known'])
 </script>
@@ -14,7 +15,7 @@ defineEmits(['next', 'known'])
 <template>
   <span class="ml-auto inline-flex shrink-0 items-center gap-2">
     <button
-      v-if="!answered"
+      v-if="!answered && allowKnown"
       type="button"
       class="inline-flex items-center gap-1 rounded-full border border-success/60 px-3 py-1.5 text-sm font-medium text-success transition hover:bg-success/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/40"
       :title="t.review.knownHint"

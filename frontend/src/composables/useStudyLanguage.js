@@ -10,13 +10,13 @@ export const LANGUAGES = {
   en: {
     code: 'en',
     speech: 'en-US',
-    routes: { home: 'englishHome', practice: 'practice', words: 'words', addWord: 'addWord' },
+    routes: { home: 'englishHome', practice: 'practice', today: 'todayWords', words: 'words', addWord: 'addWord' },
     canAddWords: true,
   },
   ko: {
     code: 'ko',
     speech: 'ko-KR',
-    routes: { home: 'koreanHome', practice: 'koreanPractice', words: 'koreanWords', addWord: null },
+    routes: { home: 'koreanHome', practice: 'koreanPractice', today: 'koreanToday', words: 'koreanWords', addWord: null },
     canAddWords: false,
   },
 }

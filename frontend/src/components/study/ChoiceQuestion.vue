@@ -10,6 +10,7 @@ import QuestionPrompt from './QuestionPrompt.vue'
 // Only the first pick is scored ('answered'); a later correct pick emits 'solved' to move on automatically.
 const props = defineProps({
   question: { type: Object, required: true }, // { word, prompt, options: [{ id, word }] }
+  allowKnown: { type: Boolean, default: true }, // show the "Already known" button
 })
 const emit = defineEmits(['answered', 'solved', 'next', 'known'])
 
@@ -82,6 +83,7 @@ useKeyboardShortcuts(Object.fromEntries(
     <div class="flex">
       <NextButton
         :answered="answered"
+        :allow-known="allowKnown"
         @next="emit('next')"
         @known="markKnown"
       />

@@ -62,6 +62,13 @@ public class StudyController {
         return reviewService.getRound(user.id(), Language.parse(lang), ids, exclude, fresh);
     }
 
+    /** "Learned today" page: one question for every word first learned today; answers there are not saved. */
+    @GetMapping("/today")
+    public ReviewRoundResponse today(@AuthenticationPrincipal AuthUser user,
+                                     @RequestParam(required = false) String lang) {
+        return reviewService.getToday(user.id(), Language.parse(lang));
+    }
+
     /** "Already known": counted as a correct answer and hidden from review for the rest of today. */
     @PostMapping("/review/{wordId}/known")
     public AnswerResponse known(@AuthenticationPrincipal AuthUser user, @PathVariable Long wordId,

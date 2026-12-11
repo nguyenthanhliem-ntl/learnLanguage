@@ -204,6 +204,11 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 - `interval` tối đa `MAX_INTERVAL = 3650` ngày (cột `INTERVAL_DAYS` là `NUMBER(5)`).
 - **Chỉ từ đã đến hạn** (`next_review_date <= today`) mới được cập nhật SM-2 khi trả lời đúng (mọi mức). **Ôn sớm mà đúng** (dù Khó / Được / Dễ) (từ chưa đến hạn, vd hỏi lại trong phần ôn liên tục) chỉ ghi `STUDY_LOG` + `correct_count`, **không** đổi lịch (`UserWordProgress.recordEarlyCorrect`); nếu không, ôn nhiều lần trong ngày sẽ nhân khoảng cách lên hàng trăm năm. Trả lời **sai** thì luôn áp dụng SM-2 (đặt lại về 1 ngày).
 
+### 5.4b. Hôm nay đã học (thẻ "Hôm nay đã học" ở trang chủ ngôn ngữ, `/today` – route `todayWords`; `/korean/today` – `koreanToday`)
+- `views/study/TodayView` + `GET /study/today?lang=`: **mỗi từ học lần đầu hôm nay** (có log `LEARN` hôm nay, cả từ thưởng và từ đã bấm "Đã nhớ") một câu hỏi, cùng 5 dạng câu như Luyện tập, tối đa 200 từ. Chỉ từ mới của hôm nay, không có từ cũ; sang ngày mới danh sách bắt đầu lại (trống thì `EmptyState` + nút Luyện tập).
+- **Không ảnh hưởng gì**: `ReviewSession` chạy với `practiceOnly` — không gọi API trả lời (không SM-2, không `STUDY_LOG`, không tính lịch nhiệt / streak), không có hàng Khó · Được · Dễ, không có nút "Đã nhớ" (`allowKnown = false`). Đúng thì tự sang câu sau `AUTO_NEXT_DELAY`; sai / bỏ qua như Luyện tập.
+- Trang có số từ hôm nay, "Xem danh sách từ" (từ, loại từ, phiên âm, nghĩa, nút loa), hết lượt thì hiện "Đúng x/y câu đã trả lời", các từ trả lời sai và nút **Ôn lại** (lấy lại câu hỏi, dạng câu chọn lại ngẫu nhiên).
+
 ### 5.5. Dashboard (trang chủ sau khi đăng nhập)
 - Trang chỉ gồm 2 phần: card "Hôm nay" (nhãn "Hôm nay", lời chào, bên dưới là Tần suất học theo tháng) và Kho từ vựng A1–C2 (§5.6). Không có thẻ số liệu, không có nút nhanh, không có câu tóm tắt hôm nay.
 - **Streak** (chưa hiển thị trên giao diện; `GET /stats/dashboard` vẫn trả về) (`stats/service/StreakCalculator.java`, có unit test): số ngày liên tiếp có ít nhất 1 hoạt động trong `STUDY_LOG` **hoặc** 1 bài kỹ năng trong `SKILL_RESULT`, tính tới hôm nay; hôm nay chưa học thì vẫn giữ streak tới hôm qua.
@@ -279,6 +284,7 @@ POST   /words/import                # multipart file
 GET    /words/import/template       # tải file mẫu
 POST   /study/new?lang=&limit=      POST /study/new/{wordId}/remember   # POST vì có thể chép từ của cấp độ vào kho; remember bấm 2 lần không lỗi
 GET    /study/review?lang=&exclude=1,2&ids=3,4&fresh=   # exclude / ids tối đa 200 id (vượt = 400 TOO_MANY_IDS); client chỉ gửi 200 id gần nhất. 1 lượt ôn 20–30 câu {questions: [{word, prompt: LISTEN|MEANING|PHONETIC, answer: CHOICE|TYPE, options}]}
+GET    /study/today?lang=           # "Hôm nay đã học": 1 câu / từ học lần đầu hôm nay {questions, learnedCount = số từ}; không lưu gì
 POST   /study/review/{wordId}/answer  {answer: CHOICE|TYPE, grade: AGAIN|HARD|GOOD|EASY}   # hoặc {correct} kiểu cũ
 GET    /skills/results?skill=READING|CERT&lang=   # [{exercise, level, attempts, bestCorrect, bestTotal, lastCorrect, lastTotal, lastAt}]
 POST   /skills/results {language, skill, level, exercise, correct, total}   # 201 + kết quả mới của bộ đó; correct > total / sai mã = 400; CERT: level = T0..T850 (en) / TOPIK1..TOPIK6 (ko)

@@ -9,6 +9,9 @@ export const studyApi = {
   getNew: (limit, lang = 'en') =>
     http.post('/study/new', null, { params: { lang, limit: limit || undefined } }).then((res) => res.data),
 
+  // "Learned today" page: one question for every word first learned today (answers there are not saved)
+  getToday: (lang = 'en') => http.get('/study/today', { params: { lang } }).then((res) => res.data),
+
   remember: (wordId) => http.post(`/study/new/${wordId}/remember`).then((res) => res.data),
 
   // One review round of 20–30 words. exclude: words reviewed this session; ids: review exactly these words.

@@ -44,6 +44,9 @@ public class ReviewService {
 
     public static final int MIN_ROUND = 20;
     public static final int MAX_ROUND = 30;
+    /** Upper bound of words on the "Learned today" page. */
+    static final int MAX_TODAY = 200;
+
     /** Upper bound of words learned today mixed into one round. */
     public static final int MAX_FRESH = 15;
     /** Most ids accepted in {@code ids} / {@code exclude} (the client only sends the most recent ones). */
@@ -96,6 +99,22 @@ public class ReviewService {
                         wordRepository.findAllOptions(userId, lang),
                         wordRepository.findHiddenSpellings(userId, lang, clock.today())), language),
                 progressRepository.countLearned(userId, lang, level));
+    }
+
+    /**
+     * "Learned today" page: one question for every word first learned today (up to {@link #MAX_TODAY}), whatever its
+     * schedule, including words marked "Already known". Answers on that page are not sent back: SM-2, logs and stats
+     * stay untouched. A new day starts with an empty list. {@code learnedCount} = number of words learned today.
+     */
+    @Transactional(readOnly = true)
+    public ReviewRoundResponse getToday(Long userId, Language language) {
+        String lang = language.code();
+        LocalDate today = clock.today();
+        List<UserWordProgress> learned = progressRepository.findAllLearnedBetween(userId, lang, null,
+                today.atStartOfDay(), today.plusDays(1).atStartOfDay(), PageRequest.of(0, MAX_TODAY));
+        List<WordResponse> words = toWordResponses(userId, learned);
+        return new ReviewRoundResponse(
+                questionBuilder.build(words, wordRepository.findAllOptions(userId, lang), language), words.size());
     }
 
     /** Words learned today first (up to {@code fresh}), then the usual SM-2 selection for the rest of the round. */

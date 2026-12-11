@@ -24,6 +24,8 @@ import t from '@/locales/vi'
  * At the end, emits 'finished' with a list of { word, correct, skipped }.
  * Each first answer emits 'answered' { correct }, each skipped question emits 'skipped'.
  * stopAfterCurrent: end the round right after the current question.
+ * practiceOnly ("Learned today" page): nothing is sent to the server (no SM-2, log or stats), no grade buttons and no
+ * "Already known"; a correct answer moves on automatically, a wrong one waits for Continue.
  */
 const AUTO_NEXT_DELAY = 1000
 const props = defineProps({
@@ -31,6 +33,7 @@ const props = defineProps({
   recentIds: { type: Array, default: () => [] }, // words asked in the previous round, to avoid repeats within 5 questions
   stopAfterCurrent: { type: Boolean, default: false },
   priorityIds: { type: Array, default: () => [] }, // bonus word just learned: must be asked within the first 10 questions
+  practiceOnly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['finished', 'shown', 'answered', 'skipped'])
 
@@ -59,7 +62,8 @@ emit('shown', current.value.word.id)
 
 // Correct first answer waiting for its grade (Hard / Good / Easy), not saved yet
 const grading = ref(false)
-const saveAnswer = (q, grade) => studyApi.answer(q.word.id, { answer: q.answer, grade })
+const saveAnswer = (q, grade) =>
+  props.practiceOnly ? Promise.resolve() : studyApi.answer(q.word.id, { answer: q.answer, grade })
 
 onBeforeUnmount(() => {
   cancelAutoNext()
@@ -78,8 +82,12 @@ async function onAnswered({ correct, answer }) {
     return
   }
   speak(q.word.word)
-  grading.value = true
   autoNext.value = true
+  if (props.practiceOnly) {
+    autoTimer = setTimeout(next, AUTO_NEXT_DELAY)
+    return
+  }
+  grading.value = true
   autoTimer = setTimeout(() => rate('GOOD'), AUTO_NEXT_DELAY)
 }
 
@@ -211,6 +219,7 @@ useKeyboardShortcuts({ Enter: next })
         v-if="current.answer === 'CHOICE'"
         :key="`c-${index}`"
         :question="current"
+        :allow-known="!practiceOnly"
         @answered="onAnswered"
         @solved="onSolved"
         @next="onNext"
@@ -220,6 +229,7 @@ useKeyboardShortcuts({ Enter: next })
         v-else
         :key="`t-${index}`"
         :question="current"
+        :allow-known="!practiceOnly"
         @answered="onAnswered"
         @next="onNext"
         @known="onKnown"

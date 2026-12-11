@@ -51,6 +51,20 @@ public interface UserWordProgressRepository extends JpaRepository<UserWordProgre
                                       @Param("exclude") Collection<Long> exclude, Pageable pageable);
 
     /**
+     * Every word of one language first learned (LEARN log) in [from, to), in learning order, including the ones marked
+     * "Already known": used by the "Learned today" page, which changes nothing.
+     */
+    @Query("select p from UserWordProgress p where " + LEARNED_IN
+            + " and p.wordId in (select l.wordId from StudyLog l where l.userId = :userId"
+            + " and l.activityType = com.vocab.study.entity.ActivityType.LEARN"
+            + " and l.createdAt >= :from and l.createdAt < :to)"
+            + " order by p.id")
+    List<UserWordProgress> findAllLearnedBetween(@Param("userId") Long userId, @Param("lang") String lang,
+                                                 @Param("level") String level,
+                                                 @Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                                 Pageable pageable);
+
+    /**
      * Words of the current level learned (LEARN log) in [from, to), e.g. today: words answered wrong since then
      * first (repetitions back to 0), then the least recently seen.
      */
