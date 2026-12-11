@@ -1,11 +1,14 @@
 package com.vocab.study.service;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -52,6 +55,18 @@ public class ReviewQuestionBuilder {
      */
     public List<ReviewQuestion> build(List<WordResponse> words, List<QuizOption> pool) {
         return build(words, pool, Language.EN);
+    }
+
+    /**
+     * The distractor pool without the given spellings (words marked "Already known" today), compared like duplicates
+     * (lower, trim, collapsed spaces), so hiding "book (noun)" also removes "book (verb)" from the options.
+     */
+    public static List<QuizOption> withoutSpellings(List<QuizOption> pool, Collection<String> spellings) {
+        if (spellings == null || spellings.isEmpty()) {
+            return pool;
+        }
+        Set<String> hidden = spellings.stream().map(WordService::normalize).collect(Collectors.toSet());
+        return pool.stream().filter(o -> !hidden.contains(WordService.normalize(o.word()))).toList();
     }
 
     public List<ReviewQuestion> build(List<WordResponse> words, List<QuizOption> pool, Language language) {

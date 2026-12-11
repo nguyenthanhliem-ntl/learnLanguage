@@ -1,5 +1,6 @@
 package com.vocab.word.repository;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +26,12 @@ public interface WordRepository extends JpaRepository<Word, Long> {
     /** Every (id, word) in the bank of one language, used as distractors for multiple-choice questions. */
     @Query("select new com.vocab.study.dto.QuizOption(w.id, w.word) from Word w where w.userId = :userId and w.languageCode = :lang")
     List<QuizOption> findAllOptions(@Param("userId") Long userId, @Param("lang") String lang);
+
+    /** Spellings of the words marked "Already known" on {@code day}: they must not show up at all, not even as distractors. */
+    @Query("select w.word from Word w where w.userId = :userId and w.languageCode = :lang and w.id in"
+            + " (select p.wordId from UserWordProgress p where p.userId = :userId and p.hiddenOn = :day)")
+    List<String> findHiddenSpellings(@Param("userId") Long userId, @Param("lang") String lang,
+                                     @Param("day") LocalDate day);
 
     /** All existing meanings of the same word in one language (compares lower(trim(word)), uses index IX_WORDS_USER_WORD). */
     @Query("select w from Word w where w.userId = :userId and w.languageCode = :lang and lower(trim(w.word)) = :normalized order by w.id")

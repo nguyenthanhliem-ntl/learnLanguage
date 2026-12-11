@@ -106,4 +106,23 @@ class ReviewQuestionBuilderTest {
         assertThat(variants).containsExactlyInAnyOrder(
                 "LISTEN/TYPE", "MEANING/TYPE", "MEANING/CHOICE", "PHONETIC/TYPE", "PHONETIC/CHOICE");
     }
+
+    @Test
+    void hiddenSpellings_areRemovedFromThePool_inEveryForm() {
+        List<QuizOption> pool = ReviewQuestionBuilder.withoutSpellings(POOL, List.of("  BOOK ", "cat"));
+
+        // "book" and "Book" are the same spelling: hiding one hides both
+        assertThat(pool).extracting(QuizOption::word).containsExactly("apple", "dog", "sun");
+        assertThat(ReviewQuestionBuilder.withoutSpellings(POOL, List.of())).isSameAs(POOL);
+    }
+
+    @RepeatedTest(20)
+    void hiddenWord_neverShowsUpAsADistractor() {
+        ReviewQuestionBuilder builder = new ReviewQuestionBuilder(new Random());
+        List<QuizOption> pool = ReviewQuestionBuilder.withoutSpellings(POOL, List.of("dog"));
+
+        for (ReviewQuestion q : builder.build(List.of(word(3, "apple"), word(4, "cat")), pool)) {
+            assertThat(q.options()).extracting(QuizOption::word).doesNotContain("dog");
+        }
+    }
 }

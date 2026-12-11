@@ -92,7 +92,9 @@ public class ReviewService {
 
         List<WordResponse> words = toWordResponses(userId, selected);
         return new ReviewRoundResponse(
-                questionBuilder.build(words, wordRepository.findAllOptions(userId, lang), language),
+                questionBuilder.build(words, ReviewQuestionBuilder.withoutSpellings(
+                        wordRepository.findAllOptions(userId, lang),
+                        wordRepository.findHiddenSpellings(userId, lang, clock.today())), language),
                 progressRepository.countLearned(userId, lang, level));
     }
 

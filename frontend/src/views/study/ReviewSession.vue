@@ -4,6 +4,8 @@ import { studyApi } from '@/api/study'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
 import { useSpeech } from '@/composables/useSpeech'
 import { arrangeWithGap, placeWithin, REPEAT_GAP } from '@/utils/spacing'
+import { normalizeAnswer } from '@/utils/answer'
+import { hideWord } from '@/utils/hiddenWord'
 import AlertBox from '@/components/ui/AlertBox.vue'
 import ChoiceQuestion from '@/components/study/ChoiceQuestion.vue'
 import GradeButtons from '@/components/study/GradeButtons.vue'
@@ -23,7 +25,7 @@ import t from '@/locales/vi'
  * Each first answer emits 'answered' { correct }, each skipped question emits 'skipped'.
  * stopAfterCurrent: end the round right after the current question.
  */
-const AUTO_NEXT_DELAY = 1500
+const AUTO_NEXT_DELAY = 1000
 const props = defineProps({
   questions: { type: Array, required: true },
   recentIds: { type: Array, default: () => [] }, // words asked in the previous round, to avoid repeats within 5 questions
@@ -34,6 +36,7 @@ const emit = defineEmits(['finished', 'shown', 'answered', 'skipped'])
 
 const queue = ref(placeWithin(arrangeWithGap(props.questions, props.recentIds), props.priorityIds))
 const requeued = new Set()
+const hiddenSpellings = new Set() // words marked "Already known" in this round
 const index = ref(0)
 const results = ref([])
 const feedback = ref(null) // { correct, answer } after answering the current question
@@ -157,7 +160,7 @@ function onNext() {
 
 /**
  * "Already known": counted as a correct first answer (SM-2, streak, 70% rule), the backend hides the word for the
- * rest of today, and its re-asked copies are removed from this round. The question shows the answer (typed into the
+ * rest of today. In the rest of this round it is neither asked again nor shown as a distractor (hideWord). The question shows the answer (typed into the
  * input / correct option in green) and moves on after 1.5 s, like a correct answer.
  */
 async function onKnown() {
@@ -167,7 +170,8 @@ async function onKnown() {
   feedback.value = { correct: true, answer: q.word.word }
   results.value.push({ word: q.word, correct: true, skipped: false })
   emit('answered', { correct: true })
-  queue.value = queue.value.filter((x, i) => i <= index.value || x.word.id !== q.word.id)
+  hiddenSpellings.add(normalizeAnswer(q.word.word))
+  queue.value = hideWord(queue.value, index.value + 1, hiddenSpellings)
   autoNext.value = true
   speak(q.word.word)
   await saveThenMoveOn(q, answeredAt, () => studyApi.known(q.word.id, { answer: q.answer }))
