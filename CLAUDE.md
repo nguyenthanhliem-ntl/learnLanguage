@@ -174,7 +174,7 @@ Một menu **Luyện tập** là **một luồng liền mạch, người dùng k
 
 ### 5.4. Ôn tập (trong Luyện tập)
 - Chọn từ theo SM-2: lấy tối đa 30 từ đến hạn (`next_review_date <= today`); nếu chưa đủ 20 thì bù bằng các từ chưa đến hạn, sai nhiều trước, lâu chưa ôn trước.
-- **Ôn từ học hôm nay** (`GET /study/review?fresh=N`, tối đa 15): mỗi lượt chen trước N từ có log `LEARN` hôm nay (không bị `exclude` loại), ưu tiên từ vừa sai (`repetitions = 0`) rồi lâu chưa gặp lại. Lượt ngay sau khi học xong mục tiêu ngày dùng `fresh = 12` (khoảng nửa lượt), các lượt khác `fresh = 6` (`PracticeView`). Chỉ áp dụng từ học hôm nay; từ cũ theo lịch SM-2.
+- **Ôn từ học hôm nay** (`GET /study/review?fresh=N`, tối đa 15): mỗi lượt chen trước N từ có log `LEARN` hôm nay (không bị `exclude` loại), ưu tiên từ **chưa ôn lần nào kể từ lúc học** (`correct_count + wrong_count <= 1`; bấm Next ở flashcard cũng ghi `last_reviewed_at`, nên thiếu khóa này thì từ vừa học bị xếp cuối và rơi khỏi lượt), rồi từ vừa sai (`repetitions = 0`), rồi lâu chưa gặp lại. Lượt ngay sau khi học xong một đợt từ mới (mục tiêu ngày hoặc "Học thêm 10 từ") dùng `fresh = max(12, số từ vừa học)` (khoảng nửa lượt, đủ mọi từ vừa học tới mức 15), các lượt khác `fresh = 6` (`PracticeView`). Chỉ áp dụng từ học hôm nay; từ cũ theo lịch SM-2.
 - **Từ "Đã nhớ" trong ngày**: bỏ khỏi mọi lượt ôn (kể cả `ids` và `fresh`) khi `USER_WORD_PROGRESS.HIDDEN_ON = today` (V9).
 - Mỗi câu = **gợi ý** (`PromptType`) × **cách trả lời** (`AnswerMode`), backend chọn ngẫu nhiên 1 trong 5 dạng (`ReviewQuestionBuilder`):
 

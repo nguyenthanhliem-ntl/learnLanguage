@@ -219,8 +219,9 @@ function onLearnFinished({ learnedIds = [], reason = null } = {}) {
   // Bonus word (a single word): it appears within the first 10 questions of the next review round.
   // Daily-goal new words: learn them all in one go, then continue reviewing as usual.
   const priority = bonusReason.value ? learnedIds : []
-  // After the daily new words, the next round is about half words learned today
-  const fresh = bonusReason.value ? FRESH_PER_ROUND : FRESH_AFTER_LEARN
+  // After the daily new words, the next round is about half words learned today, and at least every word just learned
+  // (the backend caps it at 15 and puts words not reviewed since learning first, so the rest come in the next rounds)
+  const fresh = bonusReason.value ? FRESH_PER_ROUND : Math.max(FRESH_AFTER_LEARN, learnedIds.length)
   // An empty new-word source (e.g. no self-added words yet) still reviews learned words; with nothing to review, continueReview shows the empty bank state
   run(() => continueReview(priority, fresh))
 }

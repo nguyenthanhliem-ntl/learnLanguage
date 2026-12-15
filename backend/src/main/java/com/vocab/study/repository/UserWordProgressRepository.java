@@ -65,14 +65,17 @@ public interface UserWordProgressRepository extends JpaRepository<UserWordProgre
                                                  Pageable pageable);
 
     /**
-     * Words of the current level learned (LEARN log) in [from, to), e.g. today: words answered wrong since then
-     * first (repetitions back to 0), then the least recently seen.
+     * Words of the current level learned (LEARN log) in [from, to), e.g. today: words not reviewed even once since
+     * they were learned first (learning counts as one correct answer, so their only answer is that one), then words
+     * answered wrong since (repetitions back to 0), then the least recently seen. Learning sets lastReviewedAt, so
+     * without the first key the words just learned would come last and could miss the round right after learning.
      */
     @Query("select p from UserWordProgress p where " + LEARNED_IN + NOT_HIDDEN
             + " and p.wordId in (select l.wordId from StudyLog l where l.userId = :userId"
             + " and l.activityType = com.vocab.study.entity.ActivityType.LEARN"
             + " and l.createdAt >= :from and l.createdAt < :to)"
-            + " order by p.repetitions asc, p.lastReviewedAt asc nulls first, p.id")
+            + " order by case when p.correctCount + p.wrongCount <= 1 then 0 else 1 end,"
+            + " p.repetitions asc, p.lastReviewedAt asc nulls first, p.id")
     List<UserWordProgress> findLearnedBetween(@Param("userId") Long userId, @Param("lang") String lang,
                                               @Param("level") String level, @Param("today") LocalDate today,
                                               @Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
